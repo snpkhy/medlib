@@ -1,0 +1,43 @@
+/** Shared domain types, used by the bot and (later) the Mini App. */
+
+export const MATERIAL_TYPES = [
+  "lecture",
+  "study_guide",
+  "tests",
+  "presentation",
+  "practical",
+  "notes",
+  "textbook",
+  "questions",
+] as const;
+
+export type MaterialType = (typeof MATERIAL_TYPES)[number];
+
+export interface Subject {
+  id: number;
+  slug: string;
+  name: string;
+  aliases: string[];
+  sortOrder: number;
+}
+
+export interface Material {
+  id: number;
+  messageId: number;
+  mediaGroupId: string | null;
+  fileId: string | null;
+  fileUniqueId: string | null;
+  fileName: string | null;
+  mimeType: string | null;
+  fileSize: number | null;
+  title: string | null;
+  caption: string | null;
+  subjectId: number | null;
+  course: number | null;
+  type: MaterialType | null;
+  tags: string[];
+  isHidden: boolean;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

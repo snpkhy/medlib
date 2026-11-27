@@ -1,0 +1,32 @@
+{
+  "name": "@medlib/bot",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --env dev",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "cf-typegen": "wrangler types",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --env dev",
+    "db:migrate:dev": "wrangler d1 migrations apply DB --remote --env dev",
+    "db:migrate:prod": "wrangler d1 migrations apply DB --remote --env production",
+    "deploy:dev": "wrangler deploy --env dev",
+    "deploy:prod": "wrangler deploy --env production",
+    "set-webhook": "tsx scripts/set-webhook.ts",
+    "set-commands": "tsx scripts/set-commands.ts"
+  },
+  "dependencies": {
+    "@medlib/shared": "workspace:*",
+    "grammy": "^1.48.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.0",
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.169.0"
+  }
+}

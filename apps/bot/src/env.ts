@@ -1,0 +1,55 @@
+/** Raw bindings as provided by the Workers runtime. */
+export interface Env {
+  BOT_TOKEN: string;
+  WEBHOOK_SECRET: string;
+  CHANNEL_ID: string;
+  ADMIN_IDS: string;
+  PROTECT_CONTENT: string;
+  MEMBERSHIP_TTL_SECONDS: string;
+  DB: D1Database;
+}
+
+/** Validated, typed config derived from {@link Env}. */
+export interface Config {
+  botToken: string;
+  webhookSecret: string;
+  channelId: number;
+  adminIds: ReadonlySet<number>;
+  protectContent: boolean;
+  membershipTtlSeconds: number;
+}
+
+function required(env: Env, key: keyof Env): string {
+  const value = env[key];
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(`Missing required env variable: ${key}`);
+  }
+  return value.trim();
+}
+
+function toInt(name: string, raw: string): number {
+  const n = Number(raw);
+  if (!Number.isSafeInteger(n)) {
+    throw new Error(`Env variable ${name} must be an integer, got "${raw}"`);
+  }
+  return n;
+}
+
+export function parseConfig(env: Env): Config {
+  const adminIds = (env.ADMIN_IDS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => toInt("ADMIN_IDS", s));
+
+  return {
+    botToken: required(env, "BOT_TOKEN"),
+    webhookSecret: required(env, "WEBHOOK_SECRET"),
+    channelId: toInt("CHANNEL_ID", required(env, "CHANNEL_ID")),
+    adminIds: new Set(adminIds),
+    protectContent: (env.PROTECT_CONTENT ?? "").trim().toLowerCase() === "true",
+    membershipTtlSeconds: env.MEMBERSHIP_TTL_SECONDS
+      ? toInt("MEMBERSHIP_TTL_SECONDS", env.MEMBERSHIP_TTL_SECONDS.trim())
+      : 3600,
+  };
+}

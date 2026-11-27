@@ -1,0 +1,53 @@
+# Two environments: `dev` (test bot + test channel + separate D1) and `production`.
+# Never use the production bot for development.
+# Secrets (BOT_TOKEN, WEBHOOK_SECRET) are set with `wrangler secret put <NAME> --env <env>`.
+
+name = "medlib-bot"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Top-level config is used only by local tests; real work goes through --env.
+[vars]
+CHANNEL_ID = "-1000000000000"
+ADMIN_IDS = ""
+PROTECT_CONTENT = "false"
+MEMBERSHIP_TTL_SECONDS = "3600"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "medlib-test"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# ---------- dev ----------
+[env.dev]
+name = "medlib-bot-dev"
+
+[env.dev.vars]
+CHANNEL_ID = "-100XXXXXXXXXX" # TODO: test channel ID
+ADMIN_IDS = ""                # TODO: comma-separated admin user IDs
+PROTECT_CONTENT = "false"
+MEMBERSHIP_TTL_SECONDS = "3600"
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "medlib-dev"
+database_id = "TODO-run-wrangler-d1-create-medlib-dev"
+migrations_dir = "migrations"
+
+# ---------- production ----------
+[env.production]
+name = "medlib-bot"
+
+[env.production.vars]
+CHANNEL_ID = "-100XXXXXXXXXX" # TODO: production channel ID
+ADMIN_IDS = ""                # TODO: comma-separated admin user IDs
+PROTECT_CONTENT = "true"
+MEMBERSHIP_TTL_SECONDS = "3600"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "medlib-prod"
+database_id = "TODO-run-wrangler-d1-create-medlib-prod"
+migrations_dir = "migrations"
