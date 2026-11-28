@@ -1,0 +1,72 @@
+# medlib — guide for AI agents
+
+Read this before changing anything. `README.md` has the setup steps and `SPEC.md` is the product
+spec for the bot.
+
+## What this is
+
+A Telegram bot that finds study materials in a private channel, plus a study app with tests, mock
+exams, a 3D atlas and calculators. The users are Ukrainian medical students.
+
+| Path              | What                                                                         |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `apps/bot`        | grammY bot on Cloudflare Workers with D1. Phase 1 of `SPEC.md` is built.     |
+| `apps/miniapp`    | React + Vite static app. One build runs as a Telegram Mini App and a website |
+| `packages/shared` | Code shared by both                                                          |
+
+## Commands
+
+```sh
+pnpm install
+pnpm check            # lint + typecheck + tests; run it before every commit
+pnpm format           # fix formatting and lint problems (Biome)
+pnpm dev:miniapp      # study app on http://localhost:5173
+pnpm build:miniapp    # typecheck and build the study app
+pnpm dev              # bot worker on :8787 (needs apps/bot/.dev.vars)
+```
+
+Tests run offline. Bot tests run inside the Workers runtime through `@cloudflare/vitest-plugin`.
+
+## Rules
+
+- **Language.** Code, comments, commit messages and docs are in English. Bot messages are in
+  Ukrainian and live in `apps/bot/src/texts.ts`. Study app texts live in
+  `apps/miniapp/src/lib/i18n.ts` and every text needs both `uk` and `en`.
+- **Generated data.** Do not edit `apps/miniapp/public/data` or `apps/miniapp/public/models` by
+  hand. Change the script in `apps/miniapp/scripts` and run it again. Subjects and exams are listed
+  in `apps/miniapp/scripts/catalog.mjs`.
+- **Logic and screens.** Put logic in `apps/miniapp/src/lib` as plain functions with tests in
+  `apps/miniapp/test`. Screens in `apps/miniapp/src/screens` only render and call that logic.
+- **Saved progress.** The app stores progress in `localStorage`. When the shape of `State` in
+  `apps/miniapp/src/lib/progress.ts` changes, keep old saved data loading in `parseState`.
+- **Tests.** Add or update a test with every change in behaviour.
+- **Dependencies.** Add one only when the task needs it, and say so in the pull request.
+- **Attribution.** The 3D models are from BodyParts3D (CC BY-SA 2.1 Japan). The credit line in
+  the viewer must stay.
+- **Medical content.** Do not invent questions, answers or explanations, and do not change the
+  meaning of existing ones. Calculators keep their "for study only" note.
+
+## Secrets
+
+- Bot tokens live in `apps/bot/.dev.vars` (ignored by git) and in Cloudflare secrets. Never print
+  them, paste them into chat, or commit them.
+- The placeholder IDs in `apps/bot/wrangler.toml` are filled in by a person, not guessed.
+
+## Git and releases
+
+- `main` is protected. Work on a branch and open a pull request; never push to `main`.
+- Branch names: `feat/…`, `fix/…`, `chore/…` or `docs/…`, lower case with hyphens.
+- Use the `commit` skill to commit and the `create-pr` skill to open a pull request
+  (`.claude/skills`).
+- CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests and the app build on every pull
+  request. Fix a red check instead of working around it.
+- Do not merge pull requests, deploy, run remote D1 migrations, or set the bot webhook unless a
+  person asks for that exact step.
+- Never use the production bot or database for development.
+
+## Done means
+
+1. `pnpm check` passes.
+2. For a change you can see in the app, you opened it in a browser in both themes and both
+   languages.
+3. `README.md` still describes how things work.
