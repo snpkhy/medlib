@@ -1,0 +1,54 @@
+name: Deploy
+
+# Every push to main is checked. A deploy job runs only when its repository variable is "true"
+# (Settings → Secrets and variables → Actions → Variables):
+#   DEPLOY_MINIAPP  study app → Cloudflare Pages
+#   DEPLOY_BOT      bot → Cloudflare Workers (production), after applying D1 migrations
+# Both need the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  miniapp:
+    name: deploy study app
+    needs: checks
+    if: vars.DEPLOY_MINIAPP == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm build:miniapp
+      - run: >-
+          pnpm --filter @medlib/miniapp exec
+          wrangler pages deploy dist --project-name medlib-miniapp --branch main
+
+  bot:
+    name: deploy bot
+    needs: checks
+    if: vars.DEPLOY_BOT == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm db:migrate:prod
+      - run: pnpm deploy:prod
