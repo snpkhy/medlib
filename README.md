@@ -190,13 +190,17 @@ node apps/miniapp/scripts/import-medquiz.mjs path/to/index.html anatomy
 
 ## Working with AI agents
 
-`AGENTS.md` holds the rules for AI coding agents; `CLAUDE.md` imports it for Claude Code. Two
+`AGENTS.md` holds the rules for AI coding agents; `CLAUDE.md` imports it for Claude Code. The
 project skills live in `.claude/skills`:
 
-| Skill       | What it does                                                           |
-| ----------- | ---------------------------------------------------------------------- |
-| `commit`    | checks, branch off `main`, staged by name, commit message in one style |
-| `create-pr` | pushes the branch, fills in the pull request template, watches CI      |
+| Skill        | What it does                                                           |
+| ------------ | ---------------------------------------------------------------------- |
+| `commit`     | checks, branch off `main`, staged by name, commit message in one style |
+| `create-pr`  | pushes the branch, fills in the pull request template, watches CI      |
+| `typescript` | the strict TypeScript rules and how this codebase models data          |
+| `react-ui`   | where screens, logic, texts and styles go in the study app             |
+| `bot`        | handlers, texts, settings and D1 migrations of the bot                 |
+| `testing`    | what to test, where, and how the bot tests run                         |
 
 More skills can be added from [skills.sh](https://www.skills.sh/). Read a skill before installing
 it: it becomes instructions the agent follows.

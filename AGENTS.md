@@ -46,6 +46,19 @@ Tests run offline. Bot tests run inside the Workers runtime through `@cloudflare
 - **Medical content.** Do not invent questions, answers or explanations, and do not change the
   meaning of existing ones. Calculators keep their "for study only" note.
 
+## Skills
+
+Project skills live in `.claude/skills`. Read the one that fits before you start:
+
+| Skill        | Use it when                                              |
+| ------------ | -------------------------------------------------------- |
+| `typescript` | writing or changing any `.ts` / `.tsx` file              |
+| `react-ui`   | changing screens, components, styles or texts of the app |
+| `bot`        | changing the Telegram bot, its settings or its database  |
+| `testing`    | adding behaviour, fixing a bug, or a test fails          |
+| `commit`     | committing                                               |
+| `create-pr`  | opening a pull request                                   |
+
 ## Secrets
 
 - Bot tokens live in `apps/bot/.dev.vars` (ignored by git) and in Cloudflare secrets. Never print
@@ -56,8 +69,7 @@ Tests run offline. Bot tests run inside the Workers runtime through `@cloudflare
 
 - `main` is protected. Work on a branch and open a pull request; never push to `main`.
 - Branch names: `feat/…`, `fix/…`, `chore/…` or `docs/…`, lower case with hyphens.
-- Use the `commit` skill to commit and the `create-pr` skill to open a pull request
-  (`.claude/skills`).
+- Use the `commit` skill to commit and the `create-pr` skill to open a pull request.
 - CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests and the app build on every pull
   request. Fix a red check instead of working around it.
 - Do not merge pull requests, deploy, run remote D1 migrations, or set the bot webhook unless a
