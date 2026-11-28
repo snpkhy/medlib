@@ -1,11 +1,13 @@
 import { InlineKeyboard } from "grammy";
 import { texts } from "../texts";
 
-export function mainMenuKeyboard(): InlineKeyboard {
-  return new InlineKeyboard()
+/** @param miniAppUrl when set, adds a button that opens the tests Mini App. */
+export function mainMenuKeyboard(miniAppUrl: string | null = null): InlineKeyboard {
+  const keyboard = new InlineKeyboard()
     .text(texts.menu.catalog, "m:catalog")
     .row()
     .text(texts.menu.search, "m:search")
-    .row()
-    .text(texts.menu.help, "m:help");
+    .row();
+  if (miniAppUrl) keyboard.webApp(texts.menu.tests, miniAppUrl).row();
+  return keyboard.text(texts.menu.help, "m:help");
 }

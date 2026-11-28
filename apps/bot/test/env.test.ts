@@ -26,6 +26,16 @@ describe("parseConfig", () => {
     expect(c.protectContent).toBe(false);
   });
 
+  it("parses the optional Mini App URL", () => {
+    expect(parseConfig(base).miniAppUrl).toBeNull();
+    expect(parseConfig({ ...base, MINIAPP_URL: " https://tests.example.com/ " }).miniAppUrl).toBe(
+      "https://tests.example.com/",
+    );
+    expect(() => parseConfig({ ...base, MINIAPP_URL: "http://insecure.example.com" })).toThrow(
+      /MINIAPP_URL/,
+    );
+  });
+
   it("throws on missing token", () => {
     expect(() => parseConfig({ ...base, BOT_TOKEN: "" })).toThrow(/BOT_TOKEN/);
   });

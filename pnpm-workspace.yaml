@@ -16,3 +16,4 @@ minimumReleaseAgeExclude:
   - workerd@1.20261127.1
   - wrangler@4.169.0
   - "@cloudflare/vitest-plugin@1.10.0"
+  - lucide-react@1.83.0

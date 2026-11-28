@@ -6,6 +6,8 @@ export interface Env {
   ADMIN_IDS: string;
   PROTECT_CONTENT: string;
   MEMBERSHIP_TTL_SECONDS: string;
+  /** Public HTTPS URL of the tests Mini App; empty = no button. */
+  MINIAPP_URL?: string;
   DB: D1Database;
 }
 
@@ -17,6 +19,8 @@ export interface Config {
   adminIds: ReadonlySet<number>;
   protectContent: boolean;
   membershipTtlSeconds: number;
+  /** HTTPS URL of the Mini App, or null when not configured. */
+  miniAppUrl: string | null;
 }
 
 function required(env: Env, key: keyof Env): string {
@@ -35,6 +39,16 @@ function toInt(name: string, raw: string): number {
   return n;
 }
 
+function parseMiniAppUrl(raw: string | undefined): string | null {
+  const value = (raw ?? "").trim();
+  if (value === "") return null;
+  // Telegram only accepts HTTPS URLs for web_app buttons.
+  if (!/^https:\/\/\S+$/.test(value)) {
+    throw new Error(`Env variable MINIAPP_URL must be an https:// URL, got "${value}"`);
+  }
+  return value;
+}
+
 export function parseConfig(env: Env): Config {
   const adminIds = (env.ADMIN_IDS ?? "")
     .split(",")
@@ -51,5 +65,6 @@ export function parseConfig(env: Env): Config {
     membershipTtlSeconds: env.MEMBERSHIP_TTL_SECONDS
       ? toInt("MEMBERSHIP_TTL_SECONDS", env.MEMBERSHIP_TTL_SECONDS.trim())
       : 3600,
+    miniAppUrl: parseMiniAppUrl(env.MINIAPP_URL),
   };
 }

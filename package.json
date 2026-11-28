@@ -4,8 +4,12 @@
   "packageManager": "pnpm@12.9.1",
   "scripts": {
     "dev": "pnpm --filter @medlib/bot dev",
+    "dev:miniapp": "pnpm --filter @medlib/miniapp dev",
+    "build:miniapp": "pnpm --filter @medlib/miniapp build",
+    "deploy:miniapp": "pnpm --filter @medlib/miniapp run deploy",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
     "lint": "biome check .",
     "format": "biome check --write .",
     "db:migrate:local": "pnpm --filter @medlib/bot db:migrate:local",

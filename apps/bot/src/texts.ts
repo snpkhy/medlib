@@ -14,6 +14,7 @@ export const texts = {
   menu: {
     catalog: "📚 Каталог",
     search: "🔍 Пошук",
+    tests: "🧪 Тести",
     help: "❓ Допомога",
   },
   notMember: "🔒 Бот доступний лише учасникам каналу",

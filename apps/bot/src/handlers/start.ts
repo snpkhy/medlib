@@ -1,9 +1,15 @@
 import type { ChatTypeContext, Composer, Context } from "grammy";
+import type { Config } from "../env";
 import { mainMenuKeyboard } from "../lib/keyboards";
 import { texts } from "../texts";
 
-export function registerStart(composer: Composer<ChatTypeContext<Context, "private">>): void {
-  composer.command("start", (ctx) => ctx.reply(texts.start, { reply_markup: mainMenuKeyboard() }));
+export function registerStart(
+  composer: Composer<ChatTypeContext<Context, "private">>,
+  config: Config,
+): void {
+  composer.command("start", (ctx) =>
+    ctx.reply(texts.start, { reply_markup: mainMenuKeyboard(config.miniAppUrl) }),
+  );
 
   composer.command("help", (ctx) => ctx.reply(texts.help));
 

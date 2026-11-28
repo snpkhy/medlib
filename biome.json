@@ -1,8 +1,19 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!**/worker-configuration.d.ts"] },
+  "files": {
+    "includes": [
+      "**",
+      "!**/worker-configuration.d.ts",
+      "!apps/miniapp/public/data",
+      "!apps/miniapp/public/models",
+      "!.claude"
+    ]
+  },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
-  "linter": { "enabled": true, "rules": { "preset": "recommended" } },
+  "linter": {
+    "enabled": true,
+    "rules": { "preset": "recommended", "style": { "noDescendingSpecificity": "off" } }
+  },
   "assist": { "actions": { "source": { "organizeImports": "on" } } }
 }

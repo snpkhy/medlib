@@ -1,0 +1,111 @@
+import { type ReactNode, useEffect } from "react";
+import { activeTab, TabBar } from "./components/TabBar";
+import { ErrorState, Loading } from "./components/ui";
+import { loadCatalog } from "./lib/data";
+import { resolveLang } from "./lib/i18n";
+import type { State } from "./lib/progress";
+import { up, useRoute } from "./lib/router";
+import { useAppState } from "./lib/store";
+import { onTgThemeChange, tgBackButton, tgSetColors } from "./lib/tg";
+import { BACKGROUND, resolveTheme } from "./lib/theme";
+import type { Catalog } from "./lib/types";
+import { useAsync } from "./lib/useAsync";
+import { AtlasModel } from "./screens/Atlas";
+import { Calc } from "./screens/Calc";
+import { Home } from "./screens/Home";
+import { Krok } from "./screens/Krok";
+import { ExternalList, ExternalModel, Lab } from "./screens/Lab";
+import { Profile } from "./screens/Profile";
+import { Quiz } from "./screens/Quiz";
+import { Subject, Subjects } from "./screens/Subjects";
+
+/** Parent screen for the native Telegram back button; null on tab roots. */
+export function parentOf(route: string): string | null {
+  if (route === "/quiz") return "/";
+  if (route.startsWith("/lab/ext/")) return "/lab/ext";
+  const tab = activeTab(route);
+  return tab !== "/" && route !== tab ? tab : null;
+}
+
+function useTheme(theme: State["theme"]): void {
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const resolved = resolveTheme(theme);
+      document.documentElement.dataset.theme = resolved;
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", BACKGROUND[resolved]);
+      tgSetColors(BACKGROUND[resolved]);
+    };
+    apply();
+    media.addEventListener("change", apply);
+    const off = onTgThemeChange(apply);
+    return () => {
+      media.removeEventListener("change", apply);
+      off();
+    };
+  }, [theme]);
+}
+
+/** Screens that need the question catalog. */
+function withCatalog(route: string, catalog: Catalog, state: State): ReactNode {
+  if (route === "/subjects") return <Subjects catalog={catalog} state={state} />;
+  if (route.startsWith("/subjects/")) {
+    const id = route.slice("/subjects/".length);
+    return <Subject subject={catalog.subjects.find((s) => s.id === id)} state={state} />;
+  }
+  if (route === "/krok") return <Krok catalog={catalog} state={state} />;
+  if (route === "/profile") return <Profile catalog={catalog} state={state} />;
+  return <Home state={state} />;
+}
+
+/** Lab screens work without the question catalog. */
+function labScreen(route: string): ReactNode | null {
+  if (route === "/lab") return <Lab />;
+  if (route === "/lab/ext") return <ExternalList />;
+  if (route.startsWith("/lab/ext/")) return <ExternalModel id={route.slice("/lab/ext/".length)} />;
+  if (route.startsWith("/lab/atlas/")) return <AtlasModel id={route.slice("/lab/atlas/".length)} />;
+  if (route.startsWith("/lab/calc/")) return <Calc id={route.slice("/lab/calc/".length)} />;
+  return null;
+}
+
+export function App() {
+  const route = useRoute();
+  const state = useAppState();
+  const catalog = useAsync("catalog", loadCatalog);
+  useTheme(state.theme);
+
+  const lang = resolveLang(state);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const parent = parentOf(route);
+  useEffect(() => {
+    if (!parent) return;
+    return tgBackButton(() => up(parent));
+  }, [parent]);
+
+  if (route === "/quiz") {
+    return (
+      <main className="app">
+        <Quiz state={state} />
+      </main>
+    );
+  }
+
+  let screen = labScreen(route);
+  if (!screen) {
+    if (catalog.error) screen = <ErrorState onRetry={catalog.reload} />;
+    else if (catalog.data) screen = withCatalog(route, catalog.data, state);
+    else screen = <Loading />;
+  }
+
+  return (
+    <main className="app app--tabs">
+      {screen}
+      <TabBar route={route} />
+    </main>
+  );
+}
