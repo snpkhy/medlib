@@ -2,7 +2,9 @@
  * Sets bot commands: one list for everyone, an extended list for each admin.
  *
  * Usage:
- *   BOT_TOKEN=... ADMIN_IDS=1,2 pnpm set-commands
+ *   BOT_TOKEN=... ADMIN_IDS=1,2 [MINIAPP_URL=https://...] pnpm set-commands
+ *
+ * With MINIAPP_URL the chat menu button opens the tests Mini App.
  */
 const USER_COMMANDS = [
   { command: "start", description: "Головне меню" },
@@ -50,6 +52,12 @@ async function main(): Promise<void> {
     commands: USER_COMMANDS,
     scope: { type: "all_private_chats" },
   });
+  const miniAppUrl = process.env.MINIAPP_URL?.trim();
+  if (miniAppUrl) {
+    await call(token, "setChatMenuButton", {
+      menu_button: { type: "web_app", text: "Тести", web_app: { url: miniAppUrl } },
+    });
+  }
   for (const id of adminIds) {
     await call(token, "setMyCommands", {
       commands: ADMIN_COMMANDS,

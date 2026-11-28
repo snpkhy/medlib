@@ -8,7 +8,7 @@ export function createBot(config: Config): Bot {
 
   // The bot works in private chats only (channel posts are handled separately in phase 2).
   const privateChats = bot.chatType("private");
-  registerStart(privateChats);
+  registerStart(privateChats, config);
 
   bot.catch(async (err) => {
     console.error("bot error", err.error);

@@ -1,0 +1,58 @@
+import type { Catalog, ExternalGroup, ModelMeta, ModelPart, Question, TopicData } from "./types";
+
+const base = import.meta.env.BASE_URL;
+const cache = new Map<string, Promise<unknown>>();
+
+function getJson<T>(path: string): Promise<T> {
+  let p = cache.get(path) as Promise<T> | undefined;
+  if (!p) {
+    p = fetch(base + path).then((res) => {
+      if (!res.ok) throw new Error(`Failed to load ${path}: ${res.status}`);
+      return res.json() as Promise<T>;
+    });
+    // Don't cache failures, so a retry can succeed.
+    p.catch(() => cache.delete(path));
+    cache.set(path, p);
+  }
+  return p;
+}
+
+export function loadCatalog(): Promise<Catalog> {
+  return getJson<Catalog>("data/index.json");
+}
+
+export function loadTopic(subjectId: string, topicId: string): Promise<TopicData> {
+  return getJson<TopicData>(`data/${subjectId}/${topicId}.json`);
+}
+
+/** Loads the questions for the given ids, fetching each topic file once. */
+export async function loadQuestions(qids: string[]): Promise<Map<string, Question>> {
+  const topics = new Set(qids.map((id) => id.slice(0, id.lastIndexOf("/"))));
+  const loaded = await Promise.all(
+    [...topics].map((key) => {
+      const [subjectId = "", topicId = ""] = key.split("/");
+      return loadTopic(subjectId, topicId);
+    }),
+  );
+  const all = new Map<string, Question>();
+  for (const t of loaded) for (const q of t.questions) all.set(q.id, q);
+  return all;
+}
+
+// ---------- 3D atlas ----------
+
+export function loadModels(): Promise<ModelMeta[]> {
+  return getJson<{ models: ModelMeta[] }>("models/index.json").then((d) => d.models);
+}
+
+export function loadModelParts(modelId: string): Promise<ModelPart[]> {
+  return getJson<{ parts: ModelPart[] }>(`models/${modelId}.json`).then((d) => d.parts);
+}
+
+export function loadExternalModels(): Promise<ExternalGroup[]> {
+  return getJson<{ groups: ExternalGroup[] }>("models/external.json").then((d) => d.groups);
+}
+
+export function modelUrl(modelId: string): string {
+  return `${base}models/${modelId}.glb`;
+}
