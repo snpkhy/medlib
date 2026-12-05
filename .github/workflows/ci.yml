@@ -28,3 +28,5 @@ jobs:
         run: pnpm test
       - name: Build the study app
         run: pnpm build:miniapp
+      - name: Build the admin
+        run: pnpm build:admin

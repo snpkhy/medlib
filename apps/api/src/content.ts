@@ -1,6 +1,15 @@
 /** Reads and writes study content in D1. The read shapes match the app's static JSON files. */
-import type { Catalog, LocalText, Question, QuestionText, TopicData } from "@medlib/shared";
-import type { ExamInput, QuestionInput, SubjectInput, TopicInput } from "./validate";
+import type {
+  Catalog,
+  ExamInput,
+  LocalText,
+  Question,
+  QuestionInput,
+  QuestionText,
+  SubjectInput,
+  TopicData,
+  TopicInput,
+} from "@medlib/shared";
 
 interface SubjectRow {
   id: string;

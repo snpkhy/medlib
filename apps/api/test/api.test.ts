@@ -47,6 +47,30 @@ describe("admin access", () => {
   });
 });
 
+describe("admin me", () => {
+  it("names the editor from the Access token", async () => {
+    const res = await call(key, "/v1/admin/me", { token });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ email: "editor@example.com" });
+    expect((await call(key, "/v1/admin/me", { method: "PUT", token })).status).toBe(405);
+  });
+});
+
+describe("local dev editor", () => {
+  const noAccess = { ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "", DEV_EDITOR_EMAIL: "dev@example.com" };
+
+  it("lets the admin in on localhost without Access", async () => {
+    const res = await call(key, "http://localhost:8788/v1/admin/me", {}, noAccess);
+    expect(await res.json()).toEqual({ email: "dev@example.com" });
+  });
+
+  it("stays closed on any other host", async () => {
+    const res = await call(key, "https://api.example.com/v1/admin/me", {}, noAccess);
+    expect(res.status).toBe(503);
+  });
+});
+
 describe("editing content", () => {
   it("builds a subject, topic and question that the public API returns", async () => {
     expect(
