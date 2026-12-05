@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { markRead } from "./lesson";
 import {
   advance,
   answerCurrent,
@@ -71,6 +72,9 @@ export const actions = {
   },
   setTheme(theme: Theme): void {
     set({ ...state, theme });
+  },
+  markRead(subjectId: string, topicId: string): void {
+    set(markRead(state, subjectId, topicId));
   },
   resetProgress(): void {
     set({ ...emptyState(), theme: state.theme, lang: state.lang });

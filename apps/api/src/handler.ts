@@ -3,6 +3,7 @@ import {
   canManageUsers,
   isId,
   isLogLevel,
+  isMediaKey,
   isQuestionNumber,
   type LogAction,
   type LogChange,
@@ -10,6 +11,7 @@ import {
   normalizeEmail,
   type Parsed,
   parseExam,
+  parseLessonInput,
   parseQuestion,
   parseSubject,
   parseTopic,
@@ -21,6 +23,7 @@ import { after, before, diff, type Fields } from "./changes";
 import * as content from "./content";
 import { type Config, type Env, parseConfig } from "./env";
 import { listLogs, writeLog } from "./logs";
+import { serveImage, storeImage } from "./media";
 import * as users from "./users";
 
 /** Public reads may be a minute stale; admin edits show up after that. */
@@ -45,15 +48,19 @@ function publicJson(data: unknown): Response {
 /** The largest shipped question is a few KB; a body far beyond that is a mistake or abuse. */
 export const MAX_BODY_BYTES = 64 * 1024;
 
+/** A lesson is long text: up to LESSON_MAX_CHARS per language, in two languages, as UTF-8. */
+export const MAX_LESSON_BODY_BYTES = 1024 * 1024;
+
 /** Reads a size-capped JSON body: the parsed value, or the error response to send. */
 async function readBody<T>(
   request: Request,
   parse: (body: unknown) => Parsed<T>,
+  maxBytes = MAX_BODY_BYTES,
 ): Promise<{ value: T } | { response: Response }> {
   const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > MAX_BODY_BYTES) return { response: error(413, "body too large") };
+  if (declared > maxBytes) return { response: error(413, "body too large") };
   const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+  if (new TextEncoder().encode(raw).byteLength > maxBytes) {
     return { response: error(413, "body too large") };
   }
   let body: unknown;
@@ -77,6 +84,10 @@ async function handlePublic(request: Request, env: Env, parts: string[]): Promis
     const topic = await content.getTopic(env.DB, subjectId, topicId);
     return topic ? publicJson(topic) : error(404, "topic not found");
   }
+  if (resource === "media" && parts.length === 2 && isMediaKey(subjectId)) {
+    if (!env.MEDIA) return error(404, "image not found");
+    return (await serveImage(env.MEDIA, subjectId)) ?? error(404, "image not found");
+  }
   return error(404, "not found");
 }
 
@@ -97,6 +108,8 @@ const noStore = { headers: { "cache-control": "no-store" } };
 interface Note {
   action?: LogAction;
   changes?: LogChange[] | null;
+  /** The log target when it is not the request path, e.g. the name a new image got. */
+  target?: string;
 }
 
 /** Notes a save: created when there was no row before, otherwise the fields that changed. */
@@ -132,6 +145,7 @@ async function handleAdmin(
   }
   if (parts[0] === "users") return handleUsers(request, env, parts.slice(1), caller, owner, note);
   if (parts[0] === "logs" && parts.length === 1) return handleLogs(request, env, caller);
+  if (parts[0] === "media" && parts.length === 1) return handleUpload(request, env, caller, note);
 
   if (method !== "PUT" && method !== "DELETE") return error(405, "method not allowed");
   if (!canEdit(caller.role)) return error(403, "your role cannot change content");
@@ -170,6 +184,16 @@ async function handleAdmin(
     return saved(note, old, after.question(input.value));
   }
 
+  if (resource === "lessons" && parts.length === 3 && isId(a) && isId(b)) {
+    if (method === "DELETE") return removed(note, await content.deleteLesson(db, a, b), "lesson");
+    const input = await readBody(request, parseLessonInput, MAX_LESSON_BODY_BYTES);
+    if ("response" in input) return input.response;
+    if (!(await content.topicExists(db, a, b))) return error(404, "topic not found");
+    const old = await before.lesson(db, a, b);
+    await content.putLesson(db, a, b, input.value, caller.email);
+    return saved(note, old, after.lesson(input.value));
+  }
+
   if (resource === "exams" && parts.length === 2 && isId(a)) {
     if (method === "DELETE") return removed(note, await content.deleteExam(db, a), "exam");
     const input = await readBody(request, parseExam);
@@ -183,6 +207,23 @@ async function handleAdmin(
   }
 
   return error(404, "not found");
+}
+
+/** `POST /v1/admin/media`: an image for a lesson; the body is the file. For admins and editors. */
+async function handleUpload(
+  request: Request,
+  env: Env,
+  caller: Caller,
+  note: Note,
+): Promise<Response> {
+  if (request.method !== "POST") return error(405, "method not allowed");
+  if (!canEdit(caller.role)) return error(403, "your role cannot change content");
+  if (!env.MEDIA) return error(503, "image storage is not configured");
+  const stored = await storeImage(env.MEDIA, request);
+  if (!stored.ok) return error(stored.status, stored.error);
+  if (stored.created) note.action = "created";
+  note.target = `admin/media/${stored.key}`;
+  return json({ key: stored.key }, noStore);
 }
 
 /** `/v1/admin/users` (GET) and `/v1/admin/users/<email>` (PUT {role}, DELETE): admins only. */
@@ -272,7 +313,7 @@ async function logAdminResult(
   note: Note,
   trace: Trace,
 ): Promise<void> {
-  const change = request.method === "PUT" || request.method === "DELETE";
+  const change = request.method !== "GET" && request.method !== "HEAD";
   const { status } = response;
   if (!change && status < 500) return;
   const level = status >= 500 ? "error" : status >= 400 ? "warn" : "info";
@@ -281,7 +322,7 @@ async function logAdminResult(
     level,
     actor,
     method: request.method,
-    target,
+    target: note.target ?? target,
     status,
     message,
     ...sinceStart(trace),

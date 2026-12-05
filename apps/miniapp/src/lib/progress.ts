@@ -66,6 +66,8 @@ export interface State {
   lang: Lang | null;
   /** Latest mock exams, newest first. */
   exams: ExamResult[];
+  /** Topics whose lesson was read on the website, as "<subjectId>/<topicId>". */
+  read: string[];
 }
 
 export const DAY_MS = 86_400_000;
@@ -79,7 +81,7 @@ export const EXAM_MS_PER_QUESTION = 60_000;
 const EXAM_HISTORY = 10;
 
 export function emptyState(): State {
-  return { v: 1, q: {}, days: {}, session: null, theme: "auto", lang: null, exams: [] };
+  return { v: 1, q: {}, days: {}, session: null, theme: "auto", lang: null, exams: [], read: [] };
 }
 
 /** Local calendar day, e.g. "2026-11-28". */
@@ -322,6 +324,9 @@ export function parseState(raw: string | null): State {
     }
     const state = { ...emptyState(), ...data } as State;
     if (!Array.isArray(state.exams)) state.exams = [];
+    // Progress saved before lessons existed has no list of read lessons.
+    if (!Array.isArray(state.read)) state.read = [];
+    state.read = state.read.filter((key): key is string => typeof key === "string");
     // Sessions saved by an older version had a plain-string title.
     if (state.session && typeof state.session.title === "string") {
       state.session = { ...state.session, title: { uk: state.session.title } };

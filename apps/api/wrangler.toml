@@ -28,3 +28,8 @@ binding = "DB"
 database_name = "medlib-content-local"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
+
+# Images of lessons; wrangler dev keeps them on disk locally.
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "medlib-media-local"

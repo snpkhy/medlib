@@ -24,6 +24,12 @@ export function loadCatalog(): Promise<Catalog> {
   return getJson<Catalog>(content.catalog);
 }
 
+/** The address of a lesson's image. */
+export function mediaUrl(key: string): string {
+  const url = content.media(key);
+  return /^https?:/.test(url) ? url : base + url;
+}
+
 export function loadTopic(subjectId: string, topicId: string): Promise<TopicData> {
   return getJson<TopicData>(content.topic(subjectId, topicId));
 }

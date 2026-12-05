@@ -8,6 +8,8 @@ export interface ContentSource {
   kind: "api" | "static";
   catalog: string;
   topic: (subjectId: string, topicId: string) => string;
+  /** Where an image of a lesson is; lessons come only from the API. */
+  media: (key: string) => string;
 }
 
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -43,11 +45,13 @@ export function contentSource(apiUrl: string | null): ContentSource {
       kind: "api",
       catalog: `${apiUrl}/v1/catalog`,
       topic: (s, t) => `${apiUrl}/v1/topics/${id(s)}/${id(t)}`,
+      media: (key) => `${apiUrl}/v1/media/${id(key)}`,
     };
   }
   return {
     kind: "static",
     catalog: "data/index.json",
     topic: (s, t) => `data/${id(s)}/${id(t)}.json`,
+    media: (key) => `data/media/${id(key)}`,
   };
 }

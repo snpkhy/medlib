@@ -4,6 +4,7 @@
  */
 import type {
   ExamInput,
+  LocalText,
   LogChange,
   LogField,
   QuestionInput,
@@ -17,7 +18,15 @@ export type Fields = Partial<Record<LogField, string | null>>;
 /** Values longer than this are named in the log but not copied into it. */
 const SHORT = 80;
 /** Fields whose values are JSON or long text: only their name goes into the log. */
-const NAME_ONLY = new Set<LogField>(["q", "options", "explanations", "en", "subjects"]);
+const NAME_ONLY = new Set<LogField>([
+  "q",
+  "options",
+  "explanations",
+  "en",
+  "subjects",
+  "lessonUk",
+  "lessonEn",
+]);
 
 const text = (value: unknown): string | null =>
   value === null || value === undefined ? null : String(value);
@@ -60,6 +69,14 @@ export const before = {
       id,
     ),
   user: (db: D1Database, email: string) => row(db, "SELECT role FROM users WHERE email = ?", email),
+  lesson: (db: D1Database, subjectId: string, topicId: string) =>
+    row(
+      db,
+      `SELECT body_uk AS lessonUk, body_en AS lessonEn
+       FROM lessons WHERE subject_id = ? AND topic_id = ?`,
+      subjectId,
+      topicId,
+    ),
 };
 
 /** A position left out of the input keeps the old one, so it is not part of the change. */
@@ -95,6 +112,7 @@ export const after = {
       input.position,
     ),
   user: (role: Role): Fields => ({ role }),
+  lesson: (input: LocalText): Fields => ({ lessonUk: input.uk, lessonEn: input.en ?? null }),
 };
 
 /** The fields that differ, with both values when they are short enough to read in the log. */

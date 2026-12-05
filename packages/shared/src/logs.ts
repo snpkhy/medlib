@@ -19,6 +19,8 @@ export const LOG_FIELDS = [
   "subjects",
   "position",
   "role",
+  "lessonUk",
+  "lessonEn",
 ] as const;
 export type LogField = (typeof LOG_FIELDS)[number];
 

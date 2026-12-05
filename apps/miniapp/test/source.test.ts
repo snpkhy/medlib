@@ -32,6 +32,7 @@ describe("contentSource", () => {
     expect(source.topic("anatomy", "topic22a")).toBe(
       "https://api.example.com/v1/topics/anatomy/topic22a",
     );
+    expect(source.media("ab.png")).toBe("https://api.example.com/v1/media/ab.png");
   });
 
   it("falls back to the files shipped with the app", () => {

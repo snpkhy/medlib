@@ -16,6 +16,7 @@ import { topicBody, topicForm } from "../lib/forms";
 import { navigate } from "../lib/router";
 import { nameOf, t } from "../lib/texts";
 import { useAsync } from "../lib/useAsync";
+import { LessonEditor } from "./LessonEditor";
 import type { ScreenProps } from "./types";
 
 interface Props extends ScreenProps {
@@ -41,6 +42,16 @@ export function TopicScreen({ api, catalog, reload, subjectId, topicId }: Props)
         topic={topic}
         taken={subject.topics.map((x) => x.id)}
       />
+      {topic && (
+        <LessonEditor
+          key={topic.id}
+          api={api}
+          catalog={catalog}
+          reload={reload}
+          subjectId={subjectId}
+          topic={topic}
+        />
+      )}
       {topic && <QuestionList api={api} subjectId={subjectId} topic={topic} />}
     </>
   );
