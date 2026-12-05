@@ -36,17 +36,28 @@ function publicJson(data: unknown): Response {
   });
 }
 
+/** The largest shipped question is a few KB; a body far beyond that is a mistake or abuse. */
+export const MAX_BODY_BYTES = 64 * 1024;
+
+/** Reads a size-capped JSON body: the parsed value, or the error response to send. */
 async function readBody<T>(
   request: Request,
   parse: (body: unknown) => Parsed<T>,
-): Promise<Parsed<T>> {
+): Promise<{ value: T } | { response: Response }> {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > MAX_BODY_BYTES) return { response: error(413, "body too large") };
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+    return { response: error(413, "body too large") };
+  }
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(raw);
   } catch {
-    return { ok: false, error: "body must be valid JSON" };
+    return { response: error(400, "body must be valid JSON") };
   }
-  return parse(body);
+  const parsed = parse(body);
+  return parsed.ok ? { value: parsed.value } : { response: error(400, parsed.error) };
 }
 
 /** `/v1/catalog` and `/v1/topics/<subject>/<topic>`: open to everyone, same shape as the app's files. */
@@ -83,7 +94,7 @@ async function handleAdmin(
   if (resource === "subjects" && parts.length === 2 && isId(a)) {
     if (method === "DELETE") return done(await content.deleteSubject(db, a), "subject");
     const input = await readBody(request, parseSubject);
-    if (!input.ok) return error(400, input.error);
+    if ("response" in input) return input.response;
     await content.putSubject(db, a, input.value, editor.email);
     return ok();
   }
@@ -91,7 +102,7 @@ async function handleAdmin(
   if (resource === "topics" && parts.length === 3 && isId(a) && isId(b)) {
     if (method === "DELETE") return done(await content.deleteTopic(db, a, b), "topic");
     const input = await readBody(request, parseTopic);
-    if (!input.ok) return error(400, input.error);
+    if ("response" in input) return input.response;
     if (!(await content.subjectExists(db, a))) return error(404, "subject not found");
     await content.putTopic(db, a, b, input.value, editor.email);
     return ok();
@@ -100,7 +111,7 @@ async function handleAdmin(
   if (resource === "questions" && parts.length === 4 && isId(a) && isId(b) && isQuestionNumber(c)) {
     if (method === "DELETE") return done(await content.deleteQuestion(db, a, b, c), "question");
     const input = await readBody(request, parseQuestion);
-    if (!input.ok) return error(400, input.error);
+    if ("response" in input) return input.response;
     if (!(await content.topicExists(db, a, b))) return error(404, "topic not found");
     await content.putQuestion(db, a, b, c, input.value, editor.email);
     return ok();
@@ -109,7 +120,7 @@ async function handleAdmin(
   if (resource === "exams" && parts.length === 2 && isId(a)) {
     if (method === "DELETE") return done(await content.deleteExam(db, a), "exam");
     const input = await readBody(request, parseExam);
-    if (!input.ok) return error(400, input.error);
+    if ("response" in input) return input.response;
     for (const id of input.value.subjects) {
       if (!(await content.subjectExists(db, id))) return error(400, `unknown subject "${id}"`);
     }

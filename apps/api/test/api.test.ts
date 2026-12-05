@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { MAX_BODY_BYTES } from "../src/index";
 import { call, makeKey, sign, validClaims } from "./helpers";
 
 const key = await makeKey("k1");
@@ -113,6 +114,12 @@ describe("editing content", () => {
     expect(
       (await put("/v1/admin/exams/e", { name: { uk: "К" }, subjects: ["missing"] })).status,
     ).toBe(400);
+  });
+
+  it("refuses a body over the size limit", async () => {
+    const huge = { name: { uk: "П".repeat(MAX_BODY_BYTES) } };
+    expect((await put("/v1/admin/subjects/huge", huge)).status).toBe(413);
+    expect(await env.DB.prepare("SELECT 1 FROM subjects WHERE id = 'huge'").first()).toBeNull();
   });
 
   it("deleting a subject removes its topics and questions", async () => {
