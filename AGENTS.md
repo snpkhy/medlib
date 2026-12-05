@@ -50,14 +50,17 @@ Tests run offline. Bot tests run inside the Workers runtime through `@cloudflare
 
 Project skills live in `.claude/skills`. Read the one that fits before you start:
 
-| Skill        | Use it when                                              |
-| ------------ | -------------------------------------------------------- |
-| `typescript` | writing or changing any `.ts` / `.tsx` file              |
-| `react-ui`   | changing screens, components, styles or texts of the app |
-| `bot`        | changing the Telegram bot, its settings or its database  |
-| `testing`    | adding behaviour, fixing a bug, or a test fails          |
-| `commit`     | committing                                               |
-| `create-pr`  | opening a pull request                                   |
+| Skill            | Use it when                                              |
+| ---------------- | -------------------------------------------------------- |
+| `typescript`     | writing or changing any `.ts` / `.tsx` file              |
+| `react-ui`       | changing screens, components, styles or texts of the app |
+| `bot`            | changing the Telegram bot, its settings or its database  |
+| `testing`        | adding behaviour, fixing a bug, or a test fails          |
+| `api`            | adding or changing an HTTP API route, auth or validation |
+| `commit`         | committing                                               |
+| `commit-message` | writing or rewording a commit message                    |
+| `create-pr`      | opening a pull request                                   |
+| `pr-description` | writing or updating a pull request description           |
 
 ## Secrets
 

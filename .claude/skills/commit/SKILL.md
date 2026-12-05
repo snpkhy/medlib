@@ -18,11 +18,8 @@ description: Commit changes in the medlib repo. Use when asked to commit, save o
    that is not part of the change.
 6. **Never stage secrets.** No `.dev.vars`, `.env`, tokens or keys. If a diff contains something
    that looks like a real token, stop and tell the person.
-7. **Write the message.**
-   - Subject: English, imperative, at most 72 characters, capital first letter, no full stop.
-     Example: `Add STEP 1 and STEP 2 mock exams`.
-   - Body, when the reason is not obvious from the subject: what changed and why, wrapped at 72
-     characters. No list of files.
+7. **Write the message** with the `commit-message` skill: an imperative subject of at most 72
+   characters without a full stop, and a body that says what changed and why.
 8. **Commit** with `git commit`. If a hook blocks it, read what it says and fix a real problem.
    Do not use `--no-verify` or a bypass variable without asking the person first.
 9. **Stop there.** Do not push; pushing belongs to the `create-pr` skill or to an explicit
