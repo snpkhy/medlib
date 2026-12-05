@@ -1,0 +1,176 @@
+import { type ReactNode, useId, useState } from "react";
+import { errorText } from "./lib/errors";
+import { hrefOf } from "./lib/router";
+import type { Route } from "./lib/routes";
+import { t } from "./lib/texts";
+
+export function Back({ to, label = t.back }: { to: Route; label?: string }) {
+  return (
+    <a className="back" href={hrefOf(to)}>
+      ← {label}
+    </a>
+  );
+}
+
+export function NotFound({ back }: { back: Route }) {
+  return (
+    <>
+      <Back to={back} />
+      <p className="muted">{t.notFound}</p>
+    </>
+  );
+}
+
+export function Loading() {
+  return <p className="muted">{t.loading}</p>;
+}
+
+export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  return (
+    <div className="error" role="alert">
+      <p>{errorText(error)}</p>
+      {onRetry && (
+        <button type="button" className="ghost" onClick={onRetry}>
+          {t.retry}
+        </button>
+      )}
+    </div>
+  );
+}
+
+interface FieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  multiline?: boolean;
+  disabled?: boolean;
+  hint?: string;
+  required?: boolean;
+}
+
+export function Field({ label, value, onChange, multiline, disabled, hint, required }: FieldProps) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>
+        {label}
+        {required && <b className="req"> *</b>}
+      </label>
+      {multiline ? (
+        <textarea id={id} value={value} rows={3} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <input
+          id={id}
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+      {hint && <small className="muted">{hint}</small>}
+    </div>
+  );
+}
+
+export function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="card">
+      <header className="section-head">
+        <h2>{title}</h2>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export interface ItemRow {
+  key: string;
+  to: Route;
+  title: string;
+  meta?: string;
+}
+
+export function ItemList({ items }: { items: ItemRow[] }) {
+  if (items.length === 0) return <p className="muted">{t.noItems}</p>;
+  return (
+    <ul className="items">
+      {items.map((item) => (
+        <li key={item.key}>
+          <a href={hrefOf(item.to)}>
+            <span>{item.title}</span>
+            {item.meta && <small className="muted">{item.meta}</small>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function AddLink({ to, label }: { to: Route; label: string }) {
+  return (
+    <a className="button small" href={hrefOf(to)}>
+      + {label}
+    </a>
+  );
+}
+
+type Status =
+  | { kind: "idle" }
+  | { kind: "busy" }
+  | { kind: "saved" }
+  | { kind: "error"; error: unknown };
+
+/** Runs a save or delete and tracks its state for the form footer. */
+export function useSubmit() {
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  async function run(action: () => Promise<void>): Promise<boolean> {
+    setStatus({ kind: "busy" });
+    try {
+      await action();
+      setStatus({ kind: "saved" });
+      return true;
+    } catch (error) {
+      setStatus({ kind: "error", error });
+      return false;
+    }
+  }
+  const fail = (error: unknown) => setStatus({ kind: "error", error });
+  return { status, run, fail };
+}
+
+interface FooterProps {
+  status: Status;
+  onDelete?: () => void;
+}
+
+export function FormFooter({ status, onDelete }: FooterProps) {
+  const busy = status.kind === "busy";
+  return (
+    <div className="footer">
+      {status.kind === "error" && <ErrorBox error={status.error} />}
+      {status.kind === "saved" && (
+        <p className="ok" role="status">
+          {t.saved}. {t.publicDelay}
+        </p>
+      )}
+      <div className="buttons">
+        <button type="submit" disabled={busy}>
+          {busy ? t.saving : t.save}
+        </button>
+        {onDelete && (
+          <button type="button" className="danger" disabled={busy} onClick={onDelete}>
+            {t.delete}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
