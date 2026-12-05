@@ -742,12 +742,16 @@ input:disabled {
 
 .check input[type="radio"]:checked {
   background: var(--card);
-  box-shadow: inset 0 0 0 4px var(--card), inset 0 0 0 10px var(--primary);
+  box-shadow:
+    inset 0 0 0 4px var(--card),
+    inset 0 0 0 10px var(--primary);
 }
 
 .option.correct .check input[type="radio"]:checked {
   border-color: var(--ok);
-  box-shadow: inset 0 0 0 4px var(--card), inset 0 0 0 10px var(--ok);
+  box-shadow:
+    inset 0 0 0 4px var(--card),
+    inset 0 0 0 10px var(--ok);
 }
 
 fieldset {
