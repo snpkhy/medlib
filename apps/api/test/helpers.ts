@@ -1,6 +1,6 @@
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { createHandler } from "../src/index";
+import { createHandler } from "../src/handler";
 
 export const TEAM = "https://medlib-test.cloudflareaccess.com";
 export const AUD = "test-aud";

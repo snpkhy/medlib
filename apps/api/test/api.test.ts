@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { MAX_BODY_BYTES } from "../src/index";
+import { MAX_BODY_BYTES } from "../src/handler";
 import { call, makeKey, sign, validClaims } from "./helpers";
 
 const key = await makeKey("k1");
