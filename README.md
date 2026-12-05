@@ -151,6 +151,17 @@ The attribution is shown in the viewer and must stay there.
 Questions live in `apps/miniapp/public/data` as JSON: `index.json` (subjects and topics) plus one
 file per topic.
 
+The app reads these files unless `VITE_CONTENT_API` is set at build time (see
+`apps/miniapp/.env.example`). With it, the app reads the same data from the content API, so edits
+made in the admin reach students without a new build. The value must be an `https://` origin
+(`http://localhost` for development); a wrong value fails the build. The files stay as the seed
+for the API's database and as the source when no API is set.
+
+```sh
+pnpm dev:api                                                    # the API on :8788
+VITE_CONTENT_API=http://localhost:8788 pnpm dev:miniapp         # the app, reading from it
+```
+
 The subject list is in `apps/miniapp/scripts/catalog.mjs`: anatomy, chemistry, biology, English,
 histology, Latin and physics. A subject with no imported questions is shown as "coming soon".
 
@@ -181,8 +192,8 @@ node apps/miniapp/scripts/import-medquiz.mjs path/to/index.html anatomy
 
 A Cloudflare Worker with its own D1 database for the study content: subjects, topics, questions
 and mock exams. It is step 1 of moving the question bank out of static files; step 2 is the admin app
-(`apps/admin`, below), and step 3 will switch the study app to this API. Until then the study app
-still uses `apps/miniapp/public/data`.
+(`apps/admin`, below), and step 3 lets the study app read from this API when it is built with
+`VITE_CONTENT_API` (see Question bank). Without it the app uses `apps/miniapp/public/data`.
 
 | Route                                          | Who      | What                                       |
 | ---------------------------------------------- | -------- | ------------------------------------------ |
@@ -257,6 +268,7 @@ first. Set `CONTENT_DB_ID`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in the environ
 
   Both need the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Before switching one on,
   do its first deploy by hand, and for the bot fill in the placeholders in `apps/bot/wrangler.toml`.
+  The optional variable `CONTENT_API_URL` is passed to the study app build as `VITE_CONTENT_API`.
 
 ## Working with AI agents
 

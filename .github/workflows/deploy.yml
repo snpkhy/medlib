@@ -5,6 +5,7 @@ name: Deploy
 #   DEPLOY_MINIAPP  study app → Cloudflare Pages
 #   DEPLOY_BOT      bot → Cloudflare Workers (production), after applying D1 migrations
 # Both need the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+# CONTENT_API_URL (optional) makes the study app read questions from the content API.
 on:
   push:
     branches: [main]
@@ -34,6 +35,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: pnpm build:miniapp
+        env:
+          # Content API origin; leave the variable unset to ship the static question files.
+          VITE_CONTENT_API: ${{ vars.CONTENT_API_URL }}
       - run: >-
           pnpm --filter @medlib/miniapp exec
           wrangler pages deploy dist --project-name medlib-miniapp --branch main
