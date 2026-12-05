@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Back, Field, FormFooter, NotFound, useSubmit } from "../components";
 import { examBody, examForm, toggle } from "../lib/forms";
 import { navigate } from "../lib/router";
-import { t } from "../lib/texts";
+import { nameOf, t } from "../lib/texts";
 import type { ScreenProps } from "./types";
 
 export function ExamScreen({
@@ -40,7 +40,7 @@ function ExamEditor({ api, catalog, reload, exam }: ScreenProps & { exam: ExamMe
 
   async function remove() {
     if (!exam) return;
-    if (!window.confirm(t.confirmDeleteExam(exam.name.uk))) return;
+    if (!window.confirm(t.confirmDeleteExam(nameOf(exam.name)))) return;
     if (await run(() => api.remove({ kind: "exams", examId: exam.id }))) {
       await reload();
       navigate({ name: "home" });
@@ -49,12 +49,12 @@ function ExamEditor({ api, catalog, reload, exam }: ScreenProps & { exam: ExamMe
 
   return (
     <form className="card" onSubmit={save}>
-      <h1>{isNew ? t.newExam : exam.name.uk}</h1>
+      <h1>{isNew ? t.newExam : nameOf(exam.name)}</h1>
       <Field
         label={t.id}
         value={form.id}
         disabled={!isNew}
-        hint={isNew ? undefined : t.idFixed}
+        hint={isNew ? t.idHint : t.idFixed}
         required
         onChange={(id) => setForm({ ...form, id })}
       />
@@ -78,7 +78,7 @@ function ExamEditor({ api, catalog, reload, exam }: ScreenProps & { exam: ExamMe
               checked={form.subjects.includes(s.id)}
               onChange={() => setForm({ ...form, subjects: toggle(form.subjects, s.id) })}
             />
-            {s.name.uk}
+            {nameOf(s.name)}
           </label>
         ))}
       </fieldset>

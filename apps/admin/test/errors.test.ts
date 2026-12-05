@@ -14,10 +14,11 @@ describe("errorText", () => {
     expect(errorText(new ApiError(403, "your role cannot change content"))).toBe(t.forbidden);
   });
 
-  it("shows the status and the server message otherwise", () => {
+  it("shows the server's reason, and points to the logs on a server failure", () => {
     expect(errorText(new ApiError(400, "a must be the index"))).toBe(
-      "Помилка 400: a must be the index",
+      "Помилка: a must be the index",
     );
+    expect(errorText(new ApiError(500, "something went wrong on the server"))).toBe(t.serverError);
     expect(errorText(new TypeError("Failed to fetch"))).toBe("Помилка: Failed to fetch");
     expect(errorText("??")).toBe(t.loadFailed);
   });

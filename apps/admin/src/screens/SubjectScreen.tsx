@@ -12,7 +12,7 @@ import {
 } from "../components";
 import { examsUsing, subjectBody, subjectForm } from "../lib/forms";
 import { navigate } from "../lib/router";
-import { t } from "../lib/texts";
+import { nameOf, t } from "../lib/texts";
 import type { ScreenProps } from "./types";
 
 export function SubjectScreen({
@@ -48,8 +48,8 @@ export function SubjectScreen({
               key: topic.id,
               to: { name: "topic", subjectId: subject.id, topicId: topic.id },
               lead: topic.num || "·",
-              title: topic.title.uk,
-              meta: `${topic.id} · ${t.questionCount(topic.ns.length)}`,
+              title: nameOf(topic.title),
+              meta: t.questionCount(topic.ns.length),
             }))}
           />
         </Section>
@@ -83,9 +83,10 @@ function SubjectEditor({
     if (!subject) return;
     const exams = examsUsing(catalog, subject.id);
     if (exams.length > 0) {
-      return fail(new Error(t.usedByExams(exams.map((x) => x.name.uk).join(", "))));
+      return fail(new Error(t.usedByExams(exams.map((x) => nameOf(x.name)).join(", "))));
     }
-    if (!window.confirm(t.confirmDeleteSubject(subject.name.uk, subject.topics.length))) return;
+    if (!window.confirm(t.confirmDeleteSubject(nameOf(subject.name), subject.topics.length)))
+      return;
     if (await run(() => api.remove({ kind: "subjects", subjectId: subject.id }))) {
       await reload();
       navigate({ name: "home" });
@@ -94,12 +95,12 @@ function SubjectEditor({
 
   return (
     <form className="card" onSubmit={save}>
-      <h1>{isNew ? t.newSubject : subject.name.uk}</h1>
+      <h1>{isNew ? t.newSubject : nameOf(subject.name)}</h1>
       <Field
         label={t.id}
         value={form.id}
         disabled={!isNew}
-        hint={isNew ? undefined : t.idFixed}
+        hint={isNew ? t.idHint : t.idFixed}
         required
         onChange={(id) => setForm({ ...form, id })}
       />
