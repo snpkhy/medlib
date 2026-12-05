@@ -15,8 +15,8 @@ import path from "node:path";
 import { parseEnv } from "node:util";
 
 const ENVIRONMENTS = {
-  dev: { name: "medlib-api-dev", database: "medlib-content-dev" },
-  production: { name: "medlib-api", database: "medlib-content-prod" },
+  dev: { name: "medlib-api-dev", database: "medlib-content-dev", media: "medlib-media-dev" },
+  production: { name: "medlib-api", database: "medlib-content-prod", media: "medlib-media-prod" },
 };
 const REQUIRED = ["CONTENT_DB_ID", "ACCESS_TEAM_DOMAIN", "ACCESS_AUD", "OWNER_EMAIL"];
 
@@ -66,6 +66,8 @@ const config = {
       migrations_dir: "migrations",
     },
   ],
+  // Images of lessons. Create the bucket once: `wrangler r2 bucket create <name>`.
+  r2_buckets: [{ binding: "MEDIA", bucket_name: target.media }],
 };
 const out = path.join(root, `wrangler.${envName}.json`);
 writeFileSync(out, `${JSON.stringify(config, null, 2)}\n`);

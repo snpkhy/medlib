@@ -1,14 +1,16 @@
 /**
- * Topic lessons: in the browser a topic opens as a lesson built from its own questions
- * (each with the right answer and its explanation), and the test follows the lesson.
+ * Topic lessons on the website: an editor writes a lesson in the admin, a student reads it and
+ * only then takes the topic's test. A topic without a lesson, and every topic in the Telegram
+ * Mini App, opens its test right away.
  */
-import { type Lang, questionText, type TopicData } from "./types";
+import type { State } from "./progress";
+import type { TopicMeta } from "./types";
 
-/** What tapping a topic opens: a lesson first in the browser, the test right away in Telegram. */
+/** What tapping a topic opens. */
 export type TopicEntry = "lesson" | "test";
 
-export function topicEntry(inTelegram: boolean): TopicEntry {
-  return inTelegram ? "test" : "lesson";
+export function topicEntry(inTelegram: boolean, topic: Pick<TopicMeta, "lesson">): TopicEntry {
+  return !inTelegram && topic.lesson ? "lesson" : "test";
 }
 
 export function lessonPath(subjectId: string, topicId: string): string {
@@ -23,37 +25,17 @@ export function parseLessonPath(route: string): { subjectId: string; topicId: st
   return { subjectId, topicId };
 }
 
-export interface LessonOption {
-  /** Index of the option in the question. */
-  i: number;
-  text: string;
-  why: string;
+/** How a topic's lesson is remembered in the saved progress. */
+export function lessonKey(subjectId: string, topicId: string): string {
+  return `${subjectId}/${topicId}`;
 }
 
-export interface LessonCard {
-  id: string;
-  n: string;
-  question: string;
-  answer: LessonOption;
-  /** The wrong options with their explanations, in the source order. */
-  others: LessonOption[];
+export function hasRead(state: State, subjectId: string, topicId: string): boolean {
+  return state.read.includes(lessonKey(subjectId, topicId));
 }
 
-/** One card per question of the topic, in the topic's order. */
-export function lessonCards(topic: TopicData, lang: Lang): LessonCard[] {
-  return topic.questions.map((q) => {
-    const text = questionText(q, lang);
-    const option = (i: number): LessonOption => ({
-      i,
-      text: text.o[i] ?? "",
-      why: text.e[i] ?? "",
-    });
-    return {
-      id: q.id,
-      n: q.n,
-      question: text.q,
-      answer: option(q.a),
-      others: text.o.flatMap((_, i) => (i === q.a ? [] : [option(i)])),
-    };
-  });
+/** Marks a lesson as read; the test of the topic is then open straight from the lesson page. */
+export function markRead(state: State, subjectId: string, topicId: string): State {
+  const key = lessonKey(subjectId, topicId);
+  return state.read.includes(key) ? state : { ...state, read: [...state.read, key] };
 }

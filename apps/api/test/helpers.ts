@@ -71,7 +71,9 @@ export async function call(
   const handler = createHandler({ loadKeys: async () => [key.jwk], now: () => NOW });
   const headers = new Headers(init.headers);
   if (init.token) headers.set("Cf-Access-Jwt-Assertion", init.token);
-  if (init.body !== undefined) headers.set("content-type", "application/json");
+  if (init.body !== undefined && !headers.has("content-type")) {
+    headers.set("content-type", "application/json");
+  }
   const ctx = createExecutionContext();
   const fetchHandler = handler.fetch;
   if (!fetchHandler) throw new Error("handler has no fetch");

@@ -5,6 +5,7 @@ export type Target =
   | { kind: "subjects"; subjectId: string }
   | { kind: "topics"; subjectId: string; topicId: string }
   | { kind: "questions"; subjectId: string; topicId: string; n: string }
+  | { kind: "lessons"; subjectId: string; topicId: string }
   | { kind: "exams"; examId: string };
 
 /** Status 0 means the Access session ended and the request was sent to the sign-in page. */
@@ -33,6 +34,7 @@ export function targetPath(target: Target): string {
       case "subjects":
         return [target.subjectId];
       case "topics":
+      case "lessons":
         return [target.subjectId, target.topicId];
       case "questions":
         return [target.subjectId, target.topicId, target.n];
@@ -53,6 +55,13 @@ export interface Api {
   saveUser(email: string, role: Role): Promise<void>;
   removeUser(email: string): Promise<void>;
   logs(level: LogLevel | null, before: number | null): Promise<LogPage>;
+  /** Uploads an image for a lesson; resolves to the name to put in the lesson text. */
+  upload(file: Blob): Promise<string>;
+}
+
+/** Where the admin and the app load an uploaded image from. */
+export function mediaPath(key: string): string {
+  return `/v1/media/${encodeURIComponent(key)}`;
 }
 
 export function logsPath(level: LogLevel | null, before: number | null): string {
@@ -124,5 +133,13 @@ export function createApi(fetchFn: typeof fetch = (...args) => fetch(...args)): 
       await request(userPath(email), { method: "DELETE" });
     },
     logs: (level, before) => request(logsPath(level, before)),
+    async upload(file) {
+      const { key } = await request<{ key: string }>("/v1/admin/media", {
+        method: "POST",
+        headers: { "content-type": file.type },
+        body: file,
+      });
+      return key;
+    },
   };
 }

@@ -89,15 +89,17 @@ const uk = {
     exam: "Пробний іспит",
   },
   lesson: {
-    label: "Навчання",
-    intro: (n: string) =>
-      `Спочатку прочитай ${n} теми з правильними відповідями й поясненнями, потім пройди тест.`,
-    skip: "Одразу до тесту",
-    answer: "Правильна відповідь",
-    others: (n: number) => `Інші варіанти · ${n}`,
-    doneTitle: "Тепер перевір себе",
-    doneText: "Тест з цієї теми: відповідай сам, пояснення побачиш після кожної відповіді.",
-    start: "Почати тест",
+    label: "Урок",
+    intro: "Спочатку прочитай урок. Тест теми відкриється, коли дочитаєш до кінця.",
+    readAgain: "Урок прочитано. Можеш повторити його або одразу пройти тест.",
+    toTest: "Пройти тест",
+    doneTitle: "Прочитав(ла) урок?",
+    readTitle: "Урок прочитано",
+    doneText: (n: string) =>
+      `Тест теми: ${n}. Відповідай сам, пояснення побачиш після кожної відповіді.`,
+    done: "Я прочитав(ла), до тесту",
+    first: "Спочатку урок",
+    readMark: "Урок прочитано",
   },
   quiz: {
     question: (n: string) => `Питання ${n}`,
@@ -397,15 +399,17 @@ const en: Dict = {
     exam: "Mock exam",
   },
   lesson: {
-    label: "Study",
-    intro: (n) =>
-      `First read the topic's ${n} with the right answers and explanations, then take the test.`,
-    skip: "Go straight to the test",
-    answer: "Right answer",
-    others: (n) => `Other options · ${n}`,
-    doneTitle: "Now test yourself",
-    doneText: "A test on this topic: answer on your own, the explanation comes after each answer.",
-    start: "Start the test",
+    label: "Lesson",
+    intro: "Read the lesson first. The topic's test opens once you reach the end.",
+    readAgain: "You have read this lesson. Go over it again or take the test.",
+    toTest: "Take the test",
+    doneTitle: "Finished the lesson?",
+    readTitle: "Lesson read",
+    doneText: (n) =>
+      `The topic's test: ${n}. Answer on your own; the explanation comes after each answer.`,
+    done: "I've read it, to the test",
+    first: "Lesson first",
+    readMark: "Lesson read",
   },
   quiz: {
     question: (n) => `Question ${n}`,

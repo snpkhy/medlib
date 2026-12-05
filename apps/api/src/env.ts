@@ -3,6 +3,8 @@ import { normalizeEmail } from "@medlib/shared";
 /** Raw bindings as provided by the Workers runtime. */
 export interface Env {
   DB: D1Database;
+  /** Images of lessons; absent where image storage is not set up. */
+  MEDIA?: R2Bucket;
   /** Cloudflare Access team domain, e.g. https://medlib.cloudflareaccess.com; empty = no admin. */
   ACCESS_TEAM_DOMAIN?: string;
   /** Application Audience (AUD) tag of the Access application in front of the admin. */

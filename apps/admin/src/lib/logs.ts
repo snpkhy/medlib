@@ -16,7 +16,7 @@ export interface LogView {
   open: Route | null;
 }
 
-type Kind = "subject" | "topic" | "question" | "exam" | "user";
+type Kind = "subject" | "topic" | "question" | "exam" | "user" | "lesson" | "media";
 
 interface Place {
   kind: Kind | null;
@@ -75,6 +75,14 @@ function placeOf(target: string, catalog: Catalog): Place {
         where: [p.content, subjectName, topicName, t.logQuestionPlace(c)],
         open: topic?.ns.includes(c) ? { name: "question", subjectId: a, topicId: b, n: c } : null,
       };
+    case "lessons":
+      return {
+        kind: "lesson",
+        where: [p.content, subjectName, topicName, p.lesson],
+        open: topic ? { name: "topic", subjectId: a, topicId: b } : null,
+      };
+    case "media":
+      return { kind: "media", where: a ? [p.media, a] : [p.media], open: null };
     case "exams": {
       const exam = catalog.exams.find((e) => e.id === a);
       return {
@@ -155,7 +163,8 @@ export function describeLog(entry: LogEntry, catalog: Catalog): LogView {
     return { ...base, what, detail: reasonText(entry) };
   }
   // Entries written before the API recorded the action say only "saved" or "deleted".
-  const action = entry.action ?? null;
+  // Uploading an image that is already stored changes nothing, but it is still an upload.
+  const action = entry.action ?? (place.kind === "media" && !remove ? "created" : null);
   const what =
     action && place.kind ? t.logWhat[action][place.kind] : remove ? t.logDeletedOld : t.logSavedOld;
   const changes =

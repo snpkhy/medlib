@@ -61,14 +61,20 @@ function toQuestion(row: QuestionRow): Question {
 }
 
 export async function getCatalog(db: D1Database): Promise<Catalog> {
-  const [subjects, topics, questions, exams] = await db.batch([
+  const [subjects, topics, questions, exams, lessons] = await db.batch([
     db.prepare("SELECT id, name_uk, name_en FROM subjects ORDER BY position, id"),
     db.prepare(
       "SELECT subject_id, id, num, title_uk, title_en FROM topics ORDER BY subject_id, position, id",
     ),
     db.prepare("SELECT subject_id, topic_id, n FROM questions ORDER BY position, n"),
     db.prepare("SELECT id, name_uk, name_en, subjects FROM exams ORDER BY position, id"),
+    db.prepare("SELECT subject_id, topic_id FROM lessons"),
   ]);
+  const withLesson = new Set(
+    ((lessons?.results ?? []) as { subject_id: string; topic_id: string }[]).map(
+      (l) => `${l.subject_id}/${l.topic_id}`,
+    ),
+  );
 
   const ns = new Map<string, string[]>();
   for (const q of (questions?.results ?? []) as Pick<
@@ -93,6 +99,8 @@ export async function getCatalog(db: D1Database): Promise<Catalog> {
           num: t.num,
           title: local(t.title_uk, t.title_en),
           ns: ns.get(`${s.id}/${t.id}`) ?? [],
+          // Only topics with a lesson carry the flag, so the catalog matches the app's files.
+          ...(withLesson.has(`${s.id}/${t.id}`) ? { lesson: true as const } : {}),
         })),
     })),
     exams: ((exams?.results ?? []) as ExamRow[]).map((e) => ({
@@ -108,7 +116,7 @@ export async function getTopic(
   subjectId: string,
   topicId: string,
 ): Promise<TopicData | null> {
-  const [topic, questions] = await db.batch([
+  const [topic, questions, lesson] = await db.batch([
     db
       .prepare(
         "SELECT subject_id, id, num, title_uk, title_en FROM topics WHERE subject_id = ? AND id = ?",
@@ -120,7 +128,13 @@ export async function getTopic(
          WHERE subject_id = ? AND topic_id = ? ORDER BY position, n`,
       )
       .bind(subjectId, topicId),
+    db
+      .prepare("SELECT body_uk, body_en FROM lessons WHERE subject_id = ? AND topic_id = ?")
+      .bind(subjectId, topicId),
   ]);
+  const lessonRow = (lesson?.results ?? [])[0] as
+    | { body_uk: string; body_en: string | null }
+    | undefined;
   const row = (topic?.results ?? [])[0] as TopicRow | undefined;
   if (!row) return null;
   return {
@@ -129,6 +143,7 @@ export async function getTopic(
     num: row.num,
     title: local(row.title_uk, row.title_en),
     questions: ((questions?.results ?? []) as QuestionRow[]).map(toQuestion),
+    ...(lessonRow ? { lesson: local(lessonRow.body_uk, lessonRow.body_en) } : {}),
   };
 }
 
@@ -254,22 +269,56 @@ export async function putExam(
     .run();
 }
 
+/** Creates or replaces the lesson of a topic. */
+export async function putLesson(
+  db: D1Database,
+  subjectId: string,
+  topicId: string,
+  input: LocalText,
+  editor: string,
+): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO lessons (subject_id, topic_id, body_uk, body_en, updated_by)
+       VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT (subject_id, topic_id) DO UPDATE SET
+         body_uk = excluded.body_uk, body_en = excluded.body_en,
+         updated_at = datetime('now'), updated_by = excluded.updated_by`,
+    )
+    .bind(subjectId, topicId, input.uk, input.en ?? null, editor)
+    .run();
+}
+
+export async function deleteLesson(
+  db: D1Database,
+  subjectId: string,
+  topicId: string,
+): Promise<boolean> {
+  const result = await db
+    .prepare("DELETE FROM lessons WHERE subject_id = ? AND topic_id = ?")
+    .bind(subjectId, topicId)
+    .run();
+  return result.meta.changes > 0;
+}
+
 /** Deletes rows explicitly, children first, instead of relying on foreign-key cascades. */
 export async function deleteSubject(db: D1Database, id: string): Promise<boolean> {
   const results = await db.batch([
+    db.prepare("DELETE FROM lessons WHERE subject_id = ?").bind(id),
     db.prepare("DELETE FROM questions WHERE subject_id = ?").bind(id),
     db.prepare("DELETE FROM topics WHERE subject_id = ?").bind(id),
     db.prepare("DELETE FROM subjects WHERE id = ?").bind(id),
   ]);
-  return (results[2]?.meta.changes ?? 0) > 0;
+  return (results[3]?.meta.changes ?? 0) > 0;
 }
 
 export async function deleteTopic(db: D1Database, subjectId: string, id: string): Promise<boolean> {
   const results = await db.batch([
+    db.prepare("DELETE FROM lessons WHERE subject_id = ? AND topic_id = ?").bind(subjectId, id),
     db.prepare("DELETE FROM questions WHERE subject_id = ? AND topic_id = ?").bind(subjectId, id),
     db.prepare("DELETE FROM topics WHERE subject_id = ? AND id = ?").bind(subjectId, id),
   ]);
-  return (results[1]?.meta.changes ?? 0) > 0;
+  return (results[2]?.meta.changes ?? 0) > 0;
 }
 
 export async function deleteQuestion(

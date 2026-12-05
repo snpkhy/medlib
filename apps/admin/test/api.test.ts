@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, createApi, targetPath } from "../src/lib/api";
+import { ApiError, createApi, mediaPath, targetPath } from "../src/lib/api";
 
 interface Call {
   url: string;
@@ -82,5 +82,25 @@ describe("createApi", () => {
   it("reports an ended Access session as status 0", async () => {
     const { fn } = fakeFetch(() => new Response(null, { status: 302 }));
     await expect(createApi(fn).me()).rejects.toMatchObject({ status: 0 });
+  });
+});
+
+describe("lessons and images", () => {
+  it("saves a lesson at its own path", () => {
+    expect(targetPath({ kind: "lessons", subjectId: "a", topicId: "t" })).toBe(
+      "/v1/admin/lessons/a/t",
+    );
+  });
+
+  it("uploads an image with its own type and returns its name", async () => {
+    const { fn, calls } = fakeFetch(() => Response.json({ key: `${"a".repeat(32)}.png` }));
+    const file = new Blob([new Uint8Array([1, 2])], { type: "image/png" });
+    expect(await createApi(fn).upload(file)).toBe(`${"a".repeat(32)}.png`);
+    expect(calls[0]?.url).toBe("/v1/admin/media");
+    expect(calls[0]?.init).toMatchObject({
+      method: "POST",
+      headers: { "content-type": "image/png" },
+    });
+    expect(mediaPath("x.png")).toBe("/v1/media/x.png");
   });
 });

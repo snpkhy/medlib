@@ -1,33 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { lessonCards, lessonPath, parseLessonPath, topicEntry } from "../src/lib/lesson";
-import type { TopicData } from "../src/lib/types";
-
-const topic: TopicData = {
-  id: "t1",
-  subjectId: "anatomy",
-  num: "1",
-  title: { uk: "Тема" },
-  questions: [
-    {
-      id: "anatomy/t1/1",
-      n: "1",
-      q: "Питання?",
-      o: ["A", "B", "C"],
-      e: ["чому A", "чому B", "чому C"],
-      a: 1,
-      en: { q: "Question?", o: ["a", "b", "c"], e: ["why a", "why b", "why c"] },
-    },
-    { id: "anatomy/t1/2", n: "2", q: "Друге?", o: ["X", "Y"], e: ["чому X", "чому Y"], a: 0 },
-  ],
-};
+import {
+  hasRead,
+  lessonKey,
+  lessonPath,
+  markRead,
+  parseLessonPath,
+  topicEntry,
+} from "../src/lib/lesson";
+import { emptyState, parseState } from "../src/lib/progress";
 
 describe("topicEntry", () => {
-  it("opens a lesson first in the browser", () => {
-    expect(topicEntry(false)).toBe("lesson");
+  it("opens the lesson first on the website when the topic has one", () => {
+    expect(topicEntry(false, { lesson: true })).toBe("lesson");
   });
 
-  it("opens the test right away in Telegram", () => {
-    expect(topicEntry(true)).toBe("test");
+  it("opens the test right away without a lesson, and always in Telegram", () => {
+    expect(topicEntry(false, {})).toBe("test");
+    expect(topicEntry(true, { lesson: true })).toBe("test");
   });
 });
 
@@ -47,33 +36,20 @@ describe("lesson path", () => {
   });
 });
 
-describe("lessonCards", () => {
-  it("shows the right answer with its explanation and keeps the other options", () => {
-    expect(lessonCards(topic, "uk")).toEqual([
-      {
-        id: "anatomy/t1/1",
-        n: "1",
-        question: "Питання?",
-        answer: { i: 1, text: "B", why: "чому B" },
-        others: [
-          { i: 0, text: "A", why: "чому A" },
-          { i: 2, text: "C", why: "чому C" },
-        ],
-      },
-      {
-        id: "anatomy/t1/2",
-        n: "2",
-        question: "Друге?",
-        answer: { i: 0, text: "X", why: "чому X" },
-        others: [{ i: 1, text: "Y", why: "чому Y" }],
-      },
-    ]);
+describe("read lessons", () => {
+  it("remembers a read lesson once", () => {
+    const state = markRead(emptyState(), "anatomy", "t1");
+    expect(hasRead(state, "anatomy", "t1")).toBe(true);
+    expect(hasRead(state, "anatomy", "t2")).toBe(false);
+    expect(markRead(state, "anatomy", "t1")).toBe(state);
+    expect(state.read).toEqual([lessonKey("anatomy", "t1")]);
   });
 
-  it("uses the English text when there is one and falls back to Ukrainian", () => {
-    const [first, second] = lessonCards(topic, "en");
-    expect(first?.question).toBe("Question?");
-    expect(first?.answer).toEqual({ i: 1, text: "b", why: "why b" });
-    expect(second?.question).toBe("Друге?");
+  it("keeps them across saves and loads progress saved before lessons", () => {
+    const state = markRead(emptyState(), "anatomy", "t1");
+    expect(parseState(JSON.stringify(state)).read).toEqual(["anatomy/t1"]);
+    const old = { v: 1, q: {}, days: {}, session: null, theme: "auto", lang: null, exams: [] };
+    expect(parseState(JSON.stringify(old)).read).toEqual([]);
+    expect(parseState(JSON.stringify({ ...old, read: ["a/b", 5] })).read).toEqual(["a/b"]);
   });
 });

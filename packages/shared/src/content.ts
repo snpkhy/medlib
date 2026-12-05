@@ -13,6 +13,8 @@ export interface TopicMeta {
   title: LocalText;
   /** Question numbers inside the topic, in order. */
   ns: string[];
+  /** Present when the topic has a lesson to read before its test (content API only). */
+  lesson?: true;
 }
 
 export interface SubjectMeta {
@@ -58,4 +60,6 @@ export interface TopicData {
   num: string | null;
   title: LocalText;
   questions: Question[];
+  /** The lesson to read before the test, in the syntax of lesson.ts (content API only). */
+  lesson?: LocalText;
 }

@@ -59,8 +59,9 @@ function withCatalog(route: string, catalog: Catalog, state: State): ReactNode {
   const lesson = parseLessonPath(route);
   if (lesson) {
     const subject = catalog.subjects.find((s) => s.id === lesson.subjectId);
-    // The Mini App has tests only: a lesson link opens the subject's topics there.
-    return topicEntry(inTelegram) === "lesson" ? (
+    // The Mini App and topics without a lesson have tests only: the link opens the topic list.
+    const topic = subject?.topics.find((x) => x.id === lesson.topicId);
+    return topic && topicEntry(inTelegram, topic) === "lesson" ? (
       <Lesson subject={subject} topicId={lesson.topicId} state={state} />
     ) : (
       <Subject subject={subject} state={state} />

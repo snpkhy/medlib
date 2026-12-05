@@ -15,7 +15,7 @@ import {
 import { ErrorState, Header, ProgressBar, SectionLabel } from "../components/ui";
 import { percent } from "../lib/format";
 import { dict, useT } from "../lib/i18n";
-import { lessonPath, topicEntry } from "../lib/lesson";
+import { hasRead, lessonPath, topicEntry } from "../lib/lesson";
 import { SESSION_LIMIT, type State, shuffle, tally, topicRun } from "../lib/progress";
 import { navigate } from "../lib/router";
 import { actions } from "../lib/store";
@@ -147,13 +147,15 @@ export function Subject({ subject, state }: { subject: SubjectMeta | undefined; 
           const done = tally(state, ids);
           const left = done.total - done.answered;
           const complete = left === 0;
+          const withLesson = topicEntry(inTelegram, topic) === "lesson";
+          const read = withLesson && hasRead(state, subject.id, topic.id);
           return (
             <button
               key={topic.id}
               type="button"
               className="row"
               onClick={() =>
-                topicEntry(inTelegram) === "lesson"
+                withLesson
                   ? navigate(lessonPath(subject.id, topic.id))
                   : run("topic", topic.title, topicRun(state, ids))
               }
@@ -164,6 +166,11 @@ export function Subject({ subject, state }: { subject: SubjectMeta | undefined; 
               <span className="row-text">
                 <strong className="clamp">{loc(topic.title, lang)}</strong>
                 <small>
+                  {withLesson && (
+                    <span className={read ? "lesson-mark lesson-mark--read" : "lesson-mark"}>
+                      {read ? t.lesson.readMark : t.lesson.first}
+                    </span>
+                  )}
                   {t.n.questions(done.total)}
                   {complete
                     ? ` · ${t.subjects.correctPct(percent(done.correct, done.total))}`

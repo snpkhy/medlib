@@ -185,3 +185,35 @@ describe("dateAndTime", () => {
     expect(dateAndTime("yesterday")).toBeNull();
   });
 });
+
+describe("lessons and images in the log", () => {
+  it("names a lesson change and points at the topic", () => {
+    const view = describeLog(
+      entry({ target: "admin/lessons/anatomy/topic1", changes: [{ field: "lessonUk" }] }),
+      catalog,
+    );
+    expect(view).toMatchObject({
+      what: "Змінено урок теми",
+      changes: ["Текст уроку"],
+      where: ["Контент", "Анатомія", "Тема 1", "Урок"],
+      open: { name: "topic", subjectId: "anatomy", topicId: "topic1" },
+    });
+  });
+
+  it("calls an image upload an upload, even of a file already stored", () => {
+    const key = `${"a".repeat(32)}.png`;
+    const view = describeLog(
+      entry({ method: "POST", target: `admin/media/${key}`, action: null, changes: null }),
+      catalog,
+    );
+    expect([view.what, view.where]).toEqual([
+      "Завантажено картинку для уроку",
+      ["Картинки уроків", key],
+    ]);
+    const refused = describeLog(
+      entry({ level: "warn", method: "POST", target: "admin/media", status: 415, message: "x" }),
+      catalog,
+    );
+    expect(refused.what).toBe("Не вдалося завантажити картинку");
+  });
+});
