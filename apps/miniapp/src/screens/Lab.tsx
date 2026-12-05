@@ -40,6 +40,18 @@ export function Lab() {
     <>
       <Header title={t.lab.title} icon={<FlaskConical size={22} />} />
 
+      <section className="hero ecg-promo">
+        <p className="eyebrow">{t.ecg.eyebrow}</p>
+        <h3>{t.ecg.title}</h3>
+        <p>{t.ecg.text}</p>
+        <svg className="ecg-promo-line" viewBox="0 0 300 40" aria-hidden="true">
+          <polyline points="0,24 70,24 84,24 92,8 102,36 110,24 150,24 164,24 172,8 182,36 190,24 230,24 244,24 252,8 262,36 270,24 300,24" />
+        </svg>
+        <button type="button" className="btn btn--primary" onClick={() => navigate("/lab/ecg")}>
+          {t.ecg.open} <ChevronRight size={20} />
+        </button>
+      </section>
+
       <SectionLabel>{t.lab.atlas}</SectionLabel>
       <p className="note">{t.lab.atlasText}</p>
       {models.error ? (

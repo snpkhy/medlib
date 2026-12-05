@@ -13,6 +13,7 @@ import type { Catalog } from "./lib/types";
 import { useAsync } from "./lib/useAsync";
 import { AtlasModel } from "./screens/Atlas";
 import { Calc } from "./screens/Calc";
+import { Ecg } from "./screens/Ecg";
 import { Home } from "./screens/Home";
 import { Krok } from "./screens/Krok";
 import { ExternalList, ExternalModel, Lab } from "./screens/Lab";
@@ -78,6 +79,7 @@ function withCatalog(route: string, catalog: Catalog, state: State): ReactNode {
 function labScreen(route: string): ReactNode | null {
   if (route === "/lab") return <Lab />;
   if (route === "/lab/ext") return <ExternalList />;
+  if (route === "/lab/ecg") return <Ecg />;
   if (route.startsWith("/lab/ext/")) return <ExternalModel id={route.slice("/lab/ext/".length)} />;
   if (route.startsWith("/lab/atlas/")) return <AtlasModel id={route.slice("/lab/atlas/".length)} />;
   if (route.startsWith("/lab/calc/")) return <Calc id={route.slice("/lab/calc/".length)} />;
