@@ -17,6 +17,8 @@ port = 8788 # the bot uses 8787
 # Cloudflare Access for the admin routes; empty = admin routes answer 503.
 ACCESS_TEAM_DOMAIN = ""
 ACCESS_AUD = ""
+# Always an admin of the admin app; required with Access (see .env.example).
+OWNER_EMAIL = ""
 
 [[d1_databases]]
 binding = "DB"

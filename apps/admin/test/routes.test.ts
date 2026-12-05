@@ -11,6 +11,7 @@ const routes: Route[] = [
   { name: "question", subjectId: "anatomy", topicId: "t1", n: null },
   { name: "exam", examId: "krok1" },
   { name: "exam", examId: null },
+  { name: "users" },
 ];
 
 describe("routes", () => {

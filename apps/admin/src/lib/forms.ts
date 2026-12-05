@@ -8,12 +8,14 @@ import {
   isId,
   isQuestionNumber,
   type LocalText,
+  normalizeEmail,
   type Parsed,
   parseExam,
   parseQuestion,
   parseSubject,
   parseTopic,
   type Question,
+  type Role,
   type SubjectMeta,
   type TopicMeta,
 } from "@medlib/shared";
@@ -249,4 +251,21 @@ export function toggle(list: string[], id: string): string[] {
 /** Exams that would lose a subject if it were deleted. */
 export function examsUsing(catalog: Catalog, subjectId: string): ExamMeta[] {
   return catalog.exams.filter((e) => e.subjects.includes(subjectId));
+}
+
+// Users
+
+export interface UserForm {
+  email: string;
+  role: Role;
+}
+
+export const emptyUserForm = (): UserForm => ({ email: "", role: "editor" });
+
+/** `taken` lists emails that already have access, the owner included. */
+export function userBody(form: UserForm, taken: string[]): Parsed<UserForm> {
+  const email = normalizeEmail(form.email);
+  if (!email) return fail("not an email address");
+  if (taken.includes(email)) return fail(`${email} already has access`);
+  return { ok: true, value: { email, role: form.role } };
 }

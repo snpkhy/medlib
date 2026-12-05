@@ -1,3 +1,5 @@
+import { normalizeEmail } from "@medlib/shared";
+
 /** Raw bindings as provided by the Workers runtime. */
 export interface Env {
   DB: D1Database;
@@ -10,6 +12,8 @@ export interface Env {
    * when Access is not configured and the request comes to localhost. Never set it in a deploy.
    */
   DEV_EDITOR_EMAIL?: string;
+  /** Email of the owner: always an admin, so the admin can never lock everyone out. */
+  OWNER_EMAIL?: string;
 }
 
 export interface AccessConfig {
@@ -23,14 +27,27 @@ export interface Config {
   access: AccessConfig | null;
   /** Editor email for local development without Access, or null. */
   devEditor: string | null;
+  /** Lower-cased owner email; required with Access, optional locally. */
+  owner: string | null;
+}
+
+function parseOwner(value: string | undefined): string | null {
+  if ((value ?? "").trim() === "") return null;
+  const owner = normalizeEmail(value);
+  if (!owner) throw new Error(`OWNER_EMAIL is not an email address: "${value}"`);
+  return owner;
 }
 
 export function parseConfig(env: Env): Config {
+  const owner = parseOwner(env.OWNER_EMAIL);
   const teamDomain = (env.ACCESS_TEAM_DOMAIN ?? "").trim().replace(/\/+$/, "");
   const aud = (env.ACCESS_AUD ?? "").trim();
   const devEditor = (env.DEV_EDITOR_EMAIL ?? "").trim();
   if (teamDomain === "" && aud === "") {
-    return { access: null, devEditor: devEditor === "" ? null : devEditor };
+    if (devEditor === "") return { access: null, devEditor: null, owner };
+    const email = normalizeEmail(devEditor);
+    if (!email) throw new Error(`DEV_EDITOR_EMAIL is not an email address: "${devEditor}"`);
+    return { access: null, devEditor: email, owner };
   }
   if (devEditor !== "") {
     throw new Error("DEV_EDITOR_EMAIL is for local development and cannot be used with Access");
@@ -41,5 +58,6 @@ export function parseConfig(env: Env): Config {
   if (!/^https:\/\/[a-z0-9.-]+$/i.test(teamDomain)) {
     throw new Error(`ACCESS_TEAM_DOMAIN must be an https:// origin, got "${teamDomain}"`);
   }
-  return { access: { teamDomain, aud }, devEditor: null };
+  if (!owner) throw new Error("OWNER_EMAIL must be set together with Access");
+  return { access: { teamDomain, aud }, devEditor: null, owner };
 }

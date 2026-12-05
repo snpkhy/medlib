@@ -52,17 +52,22 @@ describe("admin me", () => {
     const res = await call(key, "/v1/admin/me", { token });
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ email: "editor@example.com" });
+    expect(await res.json()).toEqual({ email: "editor@example.com", role: "admin", owner: true });
     expect((await call(key, "/v1/admin/me", { method: "PUT", token })).status).toBe(405);
   });
 });
 
 describe("local dev editor", () => {
-  const noAccess = { ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "", DEV_EDITOR_EMAIL: "dev@example.com" };
+  const noAccess = {
+    ACCESS_TEAM_DOMAIN: "",
+    ACCESS_AUD: "",
+    DEV_EDITOR_EMAIL: "dev@example.com",
+    OWNER_EMAIL: "dev@example.com",
+  };
 
   it("lets the admin in on localhost without Access", async () => {
     const res = await call(key, "http://localhost:8788/v1/admin/me", {}, noAccess);
-    expect(await res.json()).toEqual({ email: "dev@example.com" });
+    expect(await res.json()).toEqual({ email: "dev@example.com", role: "admin", owner: true });
   });
 
   it("stays closed on any other host", async () => {
