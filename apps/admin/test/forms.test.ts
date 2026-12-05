@@ -14,6 +14,7 @@ import {
   toggle,
   topicBody,
   topicForm,
+  userBody,
 } from "../src/lib/forms";
 
 const question: Question = {
@@ -159,5 +160,21 @@ describe("exams", () => {
     expect(toggle(["a", "b"], "a")).toEqual(["b"]);
     expect(examsUsing(catalog, "anatomy").map((e) => e.id)).toEqual(["krok1"]);
     expect(examsUsing(catalog, "histology")).toHaveLength(2);
+  });
+});
+
+describe("users", () => {
+  it("normalizes the email and refuses one that already has access", () => {
+    expect(userBody({ email: " Ann@Gmail.com ", role: "editor" }, [])).toEqual({
+      ok: true,
+      value: { email: "ann@gmail.com", role: "editor" },
+    });
+    expect(userBody({ email: "ann@gmail.com", role: "viewer" }, ["ann@gmail.com"])).toMatchObject({
+      ok: false,
+    });
+    expect(userBody({ email: "ann", role: "viewer" }, [])).toEqual({
+      ok: false,
+      error: "not an email address",
+    });
   });
 });

@@ -1,5 +1,5 @@
 /** Client for the content API. Admin calls ride on the Cloudflare Access cookie of this host. */
-import type { Catalog, TopicData } from "@medlib/shared";
+import type { AdminUser, Catalog, Me, Role, TopicData } from "@medlib/shared";
 
 export type Target =
   | { kind: "subjects"; subjectId: string }
@@ -12,10 +12,17 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** For 403 "not a user": the account Access signed in, to tell the editor which one. */
+    readonly email?: string,
   ) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+export interface UserList {
+  owner: string | null;
+  users: AdminUser[];
 }
 
 export function targetPath(target: Target): string {
@@ -35,11 +42,18 @@ export function targetPath(target: Target): string {
 }
 
 export interface Api {
-  me(): Promise<{ email: string }>;
+  me(): Promise<Me>;
   catalog(): Promise<Catalog>;
   topic(subjectId: string, topicId: string): Promise<TopicData>;
   save(target: Target, body: unknown): Promise<void>;
   remove(target: Target): Promise<void>;
+  users(): Promise<UserList>;
+  saveUser(email: string, role: Role): Promise<void>;
+  removeUser(email: string): Promise<void>;
+}
+
+export function userPath(email: string): string {
+  return `/v1/admin/users/${encodeURIComponent(email)}`;
 }
 
 async function errorFrom(res: Response): Promise<ApiError> {
@@ -48,13 +62,15 @@ async function errorFrom(res: Response): Promise<ApiError> {
     return new ApiError(0, "session expired");
   }
   let message = res.statusText || `HTTP ${res.status}`;
+  let email: string | undefined;
   try {
-    const body = (await res.json()) as { error?: unknown };
+    const body = (await res.json()) as { error?: unknown; email?: unknown };
     if (typeof body.error === "string") message = body.error;
+    if (typeof body.email === "string") email = body.email;
   } catch {
     // Not JSON: keep the status text.
   }
-  return new ApiError(res.status, message);
+  return new ApiError(res.status, message, email);
 }
 
 export function createApi(fetchFn: typeof fetch = (...args) => fetch(...args)): Api {
@@ -84,6 +100,17 @@ export function createApi(fetchFn: typeof fetch = (...args) => fetch(...args)): 
     },
     async remove(target) {
       await request(targetPath(target), { method: "DELETE" });
+    },
+    users: () => request("/v1/admin/users"),
+    async saveUser(email, role) {
+      await request(userPath(email), {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ role }),
+      });
+    },
+    async removeUser(email) {
+      await request(userPath(email), { method: "DELETE" });
     },
   };
 }

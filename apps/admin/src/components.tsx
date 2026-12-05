@@ -1,5 +1,7 @@
+import { canEdit } from "@medlib/shared";
 import { type ReactNode, useId, useState } from "react";
 import { errorText } from "./lib/errors";
+import { useMe } from "./lib/me";
 import { hrefOf } from "./lib/router";
 import type { Route } from "./lib/routes";
 import { t } from "./lib/texts";
@@ -115,6 +117,7 @@ export function ItemList({ items }: { items: ItemRow[] }) {
 }
 
 export function AddLink({ to, label }: { to: Route; label: string }) {
+  if (!canEdit(useMe().role)) return null;
   return (
     <a className="button small" href={hrefOf(to)}>
       + {label}
@@ -151,8 +154,11 @@ interface FooterProps {
   onDelete?: () => void;
 }
 
+/** Save and delete buttons; viewers see a note instead. */
 export function FormFooter({ status, onDelete }: FooterProps) {
+  const me = useMe();
   const busy = status.kind === "busy";
+  if (!canEdit(me.role)) return <p className="read-only">{t.readOnly}</p>;
   return (
     <div className="footer">
       {status.kind === "error" && <ErrorBox error={status.error} />}

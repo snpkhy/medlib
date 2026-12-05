@@ -1,7 +1,6 @@
 /** Texts of the admin. Editors are Ukrainian, so the admin is in Ukrainian only. */
 export const t = {
   title: "MedLib · адмінка",
-  signedInAs: "Ви увійшли як",
   loading: "Завантаження…",
   loadFailed: "Не вдалося завантажити. Спробуйте ще раз.",
   retry: "Спробувати ще",
@@ -18,7 +17,28 @@ export const t = {
   sessionExpired: "Сесія Cloudflare Access закінчилась. Оновіть сторінку, щоб увійти знову.",
   notConfigured:
     "Адмінка не налаштована: на сервері немає налаштувань Cloudflare Access (див. README).",
-  unauthorized: "Немає доступу. Увійдіть через Cloudflare Access з адресою редактора.",
+  unauthorized: "Немає доступу. Увійдіть через Google ще раз (оновіть сторінку).",
+  notAUser: (email: string) =>
+    `Акаунт ${email} не має доступу до адмінки. Попросіть адміністратора додати саме цю адресу.`,
+  forbidden: "Ваша роль цього не дозволяє.",
+  readOnly: "Ваша роль — перегляд: змінювати нічого не можна.",
+  signOut: "Вийти",
+  theme: "Тема",
+  themeNames: { system: "Як у системі", light: "Світла", dark: "Темна" },
+  roleNames: { admin: "Адміністратор", editor: "Редактор", viewer: "Перегляд" },
+  roleHelp:
+    "Адміністратор: усе й керування користувачами. Редактор: змінює контент. Перегляд: лише дивиться.",
+  users: "Користувачі",
+  usersIntro:
+    "Вхід лише через Google. Додайте адресу Google-акаунта людини й оберіть роль; без цього вона не зможе нічого відкрити.",
+  owner: "власник",
+  ownerNote: "Власник задається в OWNER_EMAIL на сервері й завжди адміністратор.",
+  you: "це ви",
+  addUser: "Додати користувача",
+  email: "Email Google-акаунта",
+  role: "Роль",
+  addedBy: (by: string) => `додав(ла) ${by}`,
+  confirmDeleteUser: (email: string) => `Забрати доступ у ${email}?`,
 
   subjects: "Предмети",
   newSubject: "Новий предмет",

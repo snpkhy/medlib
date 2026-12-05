@@ -6,6 +6,7 @@ export function errorText(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 0) return t.sessionExpired;
     if (error.status === 401) return t.unauthorized;
+    if (error.status === 403) return error.email ? t.notAUser(error.email) : t.forbidden;
     if (error.status === 503) return t.notConfigured;
     return `${t.errorPrefix} ${error.status}: ${error.message}`;
   }

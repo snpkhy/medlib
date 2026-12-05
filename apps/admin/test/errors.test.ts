@@ -8,6 +8,10 @@ describe("errorText", () => {
     expect(errorText(new ApiError(0, "session expired"))).toBe(t.sessionExpired);
     expect(errorText(new ApiError(401, "unauthorized"))).toBe(t.unauthorized);
     expect(errorText(new ApiError(503, "admin is not configured"))).toBe(t.notConfigured);
+    expect(errorText(new ApiError(403, "not a user", "a@gmail.com"))).toBe(
+      t.notAUser("a@gmail.com"),
+    );
+    expect(errorText(new ApiError(403, "your role cannot change content"))).toBe(t.forbidden);
   });
 
   it("shows the status and the server message otherwise", () => {

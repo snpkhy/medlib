@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>MedLib — адмінка</title>
+    <script>
+      // Apply the saved theme before the first paint, so the page does not flash.
+      try {
+        const c = localStorage.getItem("medlib-admin-theme");
+        const dark = c === "dark" || (c !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

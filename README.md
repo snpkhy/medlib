@@ -188,16 +188,32 @@ still uses `apps/miniapp/public/data`.
 | ---------------------------------------------- | -------- | ------------------------------------------ |
 | `GET /v1/catalog`                              | everyone | same shape as `public/data/index.json`     |
 | `GET /v1/topics/<subject>/<topic>`             | everyone | same shape as `public/data/<s>/<t>.json`   |
-| `GET /v1/admin/me`                             | editors  | `{email}` of the signed-in editor          |
+| `GET /v1/admin/me`                             | users    | `{email, role, owner}` of the caller       |
+| `GET /v1/admin/users`                          | admins   | `{owner, users}`                           |
+| `PUT`/`DELETE /v1/admin/users/<email>`         | admins   | give a role (`{role}`) or take access away |
 | `PUT`/`DELETE /v1/admin/subjects/<id>`         | editors  | create, update or delete a subject         |
 | `PUT`/`DELETE /v1/admin/topics/<s>/<t>`        | editors  | a topic of a subject                       |
 | `PUT`/`DELETE /v1/admin/questions/<s>/<t>/<n>` | editors  | a question: `{q, o, e, a, en?, position?}` |
 | `PUT`/`DELETE /v1/admin/exams/<id>`            | editors  | a mock exam: `{name, subjects, position?}` |
 
 - Public reads are cached for a minute and allow any origin.
-- Admin routes accept only requests that came through **Cloudflare Access**: the Worker checks
-  the `Cf-Access-Jwt-Assertion` token against the team's keys and the application's AUD tag, and
-  stores the editor's email in `updated_by`. Without Access settings they answer 503.
+- **Sign-in.** Admin routes accept only requests that came through **Cloudflare Access**: the
+  Worker checks the `Cf-Access-Jwt-Assertion` token against the team's keys and the application's
+  AUD tag. Set Access up with Google as the only login method, so editors sign in with their
+  Google account (see Deploy). Without Access settings the admin routes answer 503.
+- **Roles.** Signing in is not enough: the email must be the owner (`OWNER_EMAIL`, always an
+  admin) or a row in the `users` table. Others get 403 with the email they used, so they can ask
+  for exactly that one to be added.
+
+  | Role     | Can                                   |
+  | -------- | ------------------------------------- |
+  | `admin`  | everything, and add or remove users   |
+  | `editor` | create, change and delete content     |
+  | `viewer` | open the admin and look, nothing else |
+
+  Admins manage users in the admin (`Користувачі`, routes `/v1/admin/users`). Nobody can change
+  their own role or the owner's, so the admin cannot lock everyone out.
+- Every change stores the editor's email in `updated_by`.
 
 ### Local
 
@@ -210,12 +226,16 @@ pnpm dev                # http://localhost:8788
 
 To use the admin locally without Access, copy `apps/api/.dev.vars.example` to `.dev.vars`. It
 sets `DEV_EDITOR_EMAIL`, which the API honours only on localhost and only while `ACCESS_*` are
-empty; deploys never include it.
+empty (deploys never include it), and `OWNER_EMAIL`. With both the same you are the admin; set
+`DEV_EDITOR_EMAIL` to a user you added with another role to see the admin as them (restart
+`pnpm dev:api` after editing `.dev.vars`).
 
 ### Admin (`apps/admin`)
 
 A small React app for editors: subjects, topics, questions with their options and explanations
-(Ukrainian, with an optional English version), and mock exams. Its texts are in Ukrainian only.
+(Ukrainian, with an optional English version), mock exams, and, for admins, users and roles. It
+has a light and a dark theme (or follows the system) and a sign-out link. Its texts are in
+Ukrainian only.
 
 ```sh
 pnpm dev:api     # the API on :8788, with apps/api/.dev.vars as above
@@ -231,13 +251,23 @@ API. When the Access session ends, the admin asks the editor to reload the page.
 
 The database IDs and Access settings are not in git. `scripts/wrangler-config.mjs` writes
 `wrangler.<env>.json` (ignored by git) from environment variables, and every remote script runs it
-first. Set `CONTENT_DB_ID`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in the environment (CI) or in
-`apps/api/.env.dev` / `.env.production` (see `.env.example`).
+first. Set `CONTENT_DB_ID`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `OWNER_EMAIL` in the
+environment (CI) or in `apps/api/.env.dev` / `.env.production` (see `.env.example`).
 
 1. `wrangler d1 create medlib-content-dev` (and `medlib-content-prod`); put the printed ID into
    `CONTENT_DB_ID`.
-2. In Cloudflare Zero Trust, create an Access application for the paths `<host>/admin` and
-   `<host>/v1/admin`, and copy its AUD tag and your team domain.
+2. Google sign-in. Cloudflare Zero Trust has a free plan (check its current user limit), and a
+   Google OAuth client costs nothing:
+   - In Google Cloud Console create an OAuth client (type "Web application") with the redirect URI
+     `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`.
+   - In Zero Trust → Settings → Authentication add **Google** as a login method with that client
+     ID and secret.
+   - Create a self-hosted Access application for the paths `<host>/admin` and `<host>/v1/admin`.
+     Under login methods leave only Google and turn off "Accept all available identity
+     providers". Give it an Allow policy for any email signed in with Google: who may do what is
+     decided by the admin's own users table.
+   - Copy the application's AUD tag and your team domain into `ACCESS_AUD` and
+     `ACCESS_TEAM_DOMAIN`, and your own Google email into `OWNER_EMAIL`.
 3. In `apps/api`: `pnpm db:migrate:dev`, `pnpm db:seed:dev`, `pnpm deploy:dev` (the same with
    `prod` for production).
 

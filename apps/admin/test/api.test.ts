@@ -65,6 +65,20 @@ describe("createApi", () => {
     expect(err).toMatchObject({ status: 404, message: "topic not found" });
   });
 
+  it("keeps the account email of a 403", async () => {
+    const { fn } = fakeFetch(() =>
+      Response.json({ error: "not a user of the admin", email: "a@gmail.com" }, { status: 403 }),
+    );
+    await expect(createApi(fn).me()).rejects.toMatchObject({ status: 403, email: "a@gmail.com" });
+  });
+
+  it("manages users by email", async () => {
+    const { fn, calls } = fakeFetch(ok);
+    await createApi(fn).saveUser("a+b@gmail.com", "viewer");
+    expect(calls[0]?.url).toBe("/v1/admin/users/a%2Bb%40gmail.com");
+    expect(calls[0]?.init).toMatchObject({ method: "PUT", body: '{"role":"viewer"}' });
+  });
+
   it("reports an ended Access session as status 0", async () => {
     const { fn } = fakeFetch(() => new Response(null, { status: 302 }));
     await expect(createApi(fn).me()).rejects.toMatchObject({ status: 0 });

@@ -13,23 +13,23 @@
   --bad: #d0202f;
   --bad-bg: #fde9eb;
   --radius: 14px;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #120a0d;
-    --card: #1b1015;
-    --line: #2f1e25;
-    --text: #f7eef1;
-    --muted: #a8979d;
-    --primary: #ec4f5c;
-    --tint: #36151c;
-    --ok: #46c57e;
-    --ok-bg: #11291b;
-    --bad: #ff6672;
-    --bad-bg: #3a151c;
-  }
+/* data-theme is set from the editor's choice or the system (see useTheme and index.html). */
+:root[data-theme="dark"] {
+  --bg: #120a0d;
+  --card: #1b1015;
+  --line: #2f1e25;
+  --text: #f7eef1;
+  --muted: #a8979d;
+  --primary: #ec4f5c;
+  --tint: #36151c;
+  --ok: #46c57e;
+  --ok-bg: #11291b;
+  --bad: #ff6672;
+  --bad-bg: #3a151c;
+  color-scheme: dark;
 }
 
 * {
@@ -283,4 +283,89 @@ button:disabled {
 .ok {
   color: var(--ok);
   margin: 0 0 12px;
+}
+
+.top-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.top-right a {
+  color: var(--muted);
+}
+
+.badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--primary);
+}
+
+.theme {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.theme button {
+  background: transparent;
+  color: var(--muted);
+  border-radius: 0;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.theme button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+select {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.users-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 4px;
+}
+
+.users-row + .users-row {
+  border-top: 1px solid var(--line);
+}
+
+.users-row .who {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.add-user {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.add-user .field {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+.read-only {
+  color: var(--muted);
+  margin: 0;
 }
