@@ -152,3 +152,58 @@ export function parseExam(body: unknown): Parsed<ExamInput> {
     value: { name: name.value, subjects: [...new Set(subjects as string[])], position: pos.value },
   };
 }
+
+// Admin users and roles
+
+/** Roles in the admin, from most to least powerful. */
+export const ROLES = ["admin", "editor", "viewer"] as const;
+export type Role = (typeof ROLES)[number];
+
+export function isRole(value: unknown): value is Role {
+  return typeof value === "string" && (ROLES as readonly string[]).includes(value);
+}
+
+/** Admins and editors change content; viewers only look. */
+export function canEdit(role: Role): boolean {
+  return role === "admin" || role === "editor";
+}
+
+/** Only admins add, change and remove users. */
+export function canManageUsers(role: Role): boolean {
+  return role === "admin";
+}
+
+const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Lower-cases and checks an email address; null when it is not one. */
+export function normalizeEmail(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && EMAIL.test(email) ? email : null;
+}
+
+export interface UserInput {
+  role: Role;
+}
+
+export function parseUser(body: unknown): Parsed<UserInput> {
+  if (!isRecord(body)) return fail("body must be a JSON object");
+  if (!isRole(body.role)) return fail(`role must be one of ${ROLES.join(", ")}`);
+  return { ok: true, value: { role: body.role } };
+}
+
+/** A user of the admin as the API lists them. */
+export interface AdminUser {
+  email: string;
+  role: Role;
+  addedBy: string;
+  addedAt: string;
+}
+
+/** The signed-in user, as `GET /v1/admin/me` returns it. */
+export interface Me {
+  email: string;
+  role: Role;
+  /** The owner (OWNER_EMAIL) is always an admin and cannot be changed in the admin. */
+  owner: boolean;
+}

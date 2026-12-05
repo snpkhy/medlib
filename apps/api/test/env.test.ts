@@ -5,10 +5,11 @@ const DB = {} as D1Database;
 
 describe("parseConfig", () => {
   it("turns the admin off when Access is not set", () => {
-    expect(parseConfig({ DB })).toEqual({ access: null, devEditor: null });
+    expect(parseConfig({ DB })).toEqual({ access: null, devEditor: null, owner: null });
     expect(parseConfig({ DB, ACCESS_TEAM_DOMAIN: " ", ACCESS_AUD: "" })).toEqual({
       access: null,
       devEditor: null,
+      owner: null,
     });
   });
 
@@ -16,6 +17,7 @@ describe("parseConfig", () => {
     expect(parseConfig({ DB, DEV_EDITOR_EMAIL: " me@example.com " })).toEqual({
       access: null,
       devEditor: "me@example.com",
+      owner: null,
     });
   });
 
@@ -32,11 +34,24 @@ describe("parseConfig", () => {
 
   it("reads Access settings and drops a trailing slash", () => {
     expect(
-      parseConfig({ DB, ACCESS_TEAM_DOMAIN: "https://t.cloudflareaccess.com/", ACCESS_AUD: "x" }),
+      parseConfig({
+        DB,
+        ACCESS_TEAM_DOMAIN: "https://t.cloudflareaccess.com/",
+        ACCESS_AUD: "x",
+        OWNER_EMAIL: " Owner@Example.com ",
+      }),
     ).toEqual({
       access: { teamDomain: "https://t.cloudflareaccess.com", aud: "x" },
       devEditor: null,
+      owner: "owner@example.com",
     });
+  });
+
+  it("needs an owner with Access, and real email addresses", () => {
+    const access = { DB, ACCESS_TEAM_DOMAIN: "https://t.cloudflareaccess.com", ACCESS_AUD: "x" };
+    expect(() => parseConfig(access)).toThrow(/OWNER_EMAIL must be set/);
+    expect(() => parseConfig({ ...access, OWNER_EMAIL: "nobody" })).toThrow(/not an email/);
+    expect(() => parseConfig({ DB, DEV_EDITOR_EMAIL: "dev@localhost" })).toThrow(/not an email/);
   });
 
   it("refuses half a configuration", () => {

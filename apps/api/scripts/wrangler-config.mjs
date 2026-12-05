@@ -18,7 +18,7 @@ const ENVIRONMENTS = {
   dev: { name: "medlib-api-dev", database: "medlib-content-dev" },
   production: { name: "medlib-api", database: "medlib-content-prod" },
 };
-const REQUIRED = ["CONTENT_DB_ID", "ACCESS_TEAM_DOMAIN", "ACCESS_AUD"];
+const REQUIRED = ["CONTENT_DB_ID", "ACCESS_TEAM_DOMAIN", "ACCESS_AUD", "OWNER_EMAIL"];
 
 const root = path.join(import.meta.dirname, "..");
 const envName = process.argv[2];
@@ -54,6 +54,7 @@ const config = {
   vars: {
     ACCESS_TEAM_DOMAIN: value("ACCESS_TEAM_DOMAIN"),
     ACCESS_AUD: value("ACCESS_AUD"),
+    OWNER_EMAIL: value("OWNER_EMAIL"),
   },
   d1_databases: [
     {

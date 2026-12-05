@@ -1,15 +1,22 @@
 import {
+  canEdit,
+  canManageUsers,
   isId,
   isQuestionNumber,
+  type Me,
+  normalizeEmail,
   type Parsed,
   parseExam,
   parseQuestion,
   parseSubject,
   parseTopic,
+  parseUser,
+  type Role,
 } from "@medlib/shared";
 import { ACCESS_HEADER, type Editor, type LoadKeys, verifyAccessToken } from "./access";
 import * as content from "./content";
-import { type Env, parseConfig } from "./env";
+import { type Config, type Env, parseConfig } from "./env";
+import * as users from "./users";
 
 /** Public reads may be a minute stale; admin edits show up after that. */
 const PUBLIC_CACHE = "public, max-age=60";
@@ -72,22 +79,36 @@ const ok = (): Response => json({ ok: true }, { headers: { "cache-control": "no-
 const done = (found: boolean, what: string): Response =>
   found ? ok() : error(404, `${what} not found`);
 
+/** Who is calling an admin route, after Access and the users table. */
+interface Caller {
+  email: string;
+  role: Role;
+  owner: boolean;
+}
+
+const noStore = { headers: { "cache-control": "no-store" } };
+
 /**
- * `/v1/admin/...`: GET `me` names the editor, PUT creates or updates, DELETE removes. Only for
- * editors let in by Access.
+ * `/v1/admin/...`: `me` names the caller; `users` is for admins; content routes take PUT to
+ * create or update and DELETE to remove, for admins and editors.
  */
 async function handleAdmin(
   request: Request,
   env: Env,
   parts: string[],
-  editor: Editor,
+  caller: Caller,
+  owner: string | null,
 ): Promise<Response> {
   const { method } = request;
   if (parts[0] === "me" && parts.length === 1) {
     if (method !== "GET") return error(405, "method not allowed");
-    return json({ email: editor.email }, { headers: { "cache-control": "no-store" } });
+    const me: Me = caller;
+    return json(me, noStore);
   }
+  if (parts[0] === "users") return handleUsers(request, env, parts.slice(1), caller, owner);
+
   if (method !== "PUT" && method !== "DELETE") return error(405, "method not allowed");
+  if (!canEdit(caller.role)) return error(403, "your role cannot change content");
   const [resource, a = "", b = "", c = "", ...rest] = parts;
   const db = env.DB;
   if (rest.length > 0) return error(404, "not found");
@@ -96,7 +117,7 @@ async function handleAdmin(
     if (method === "DELETE") return done(await content.deleteSubject(db, a), "subject");
     const input = await readBody(request, parseSubject);
     if ("response" in input) return input.response;
-    await content.putSubject(db, a, input.value, editor.email);
+    await content.putSubject(db, a, input.value, caller.email);
     return ok();
   }
 
@@ -105,7 +126,7 @@ async function handleAdmin(
     const input = await readBody(request, parseTopic);
     if ("response" in input) return input.response;
     if (!(await content.subjectExists(db, a))) return error(404, "subject not found");
-    await content.putTopic(db, a, b, input.value, editor.email);
+    await content.putTopic(db, a, b, input.value, caller.email);
     return ok();
   }
 
@@ -114,7 +135,7 @@ async function handleAdmin(
     const input = await readBody(request, parseQuestion);
     if ("response" in input) return input.response;
     if (!(await content.topicExists(db, a, b))) return error(404, "topic not found");
-    await content.putQuestion(db, a, b, c, input.value, editor.email);
+    await content.putQuestion(db, a, b, c, input.value, caller.email);
     return ok();
   }
 
@@ -125,11 +146,42 @@ async function handleAdmin(
     for (const id of input.value.subjects) {
       if (!(await content.subjectExists(db, id))) return error(400, `unknown subject "${id}"`);
     }
-    await content.putExam(db, a, input.value, editor.email);
+    await content.putExam(db, a, input.value, caller.email);
     return ok();
   }
 
   return error(404, "not found");
+}
+
+/** `/v1/admin/users` (GET) and `/v1/admin/users/<email>` (PUT {role}, DELETE): admins only. */
+async function handleUsers(
+  request: Request,
+  env: Env,
+  parts: string[],
+  caller: Caller,
+  owner: string | null,
+): Promise<Response> {
+  const { method } = request;
+  if (parts.length > 1) return error(404, "not found");
+  if (!canManageUsers(caller.role)) return error(403, "only admins manage users");
+
+  if (parts.length === 0) {
+    if (method !== "GET") return error(405, "method not allowed");
+    return json({ owner, users: await users.listUsers(env.DB) }, noStore);
+  }
+
+  if (method !== "PUT" && method !== "DELETE") return error(405, "method not allowed");
+  const email = normalizeEmail(parts[0]);
+  if (!email) return error(400, "not an email address");
+  // Nobody can lock themselves or the owner out.
+  if (email === owner) return error(400, "the owner is set by OWNER_EMAIL and is always an admin");
+  if (email === caller.email) return error(400, "you cannot change your own role");
+
+  if (method === "DELETE") return done(await users.deleteUser(env.DB, email), "user");
+  const input = await readBody(request, parseUser);
+  if ("response" in input) return input.response;
+  await users.putUser(env.DB, email, input.value.role, caller.email);
+  return ok();
 }
 
 export interface Deps {
@@ -140,14 +192,13 @@ export interface Deps {
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** The editor behind an admin request, or the error response to send. */
+/** The person behind an admin request, or the error response to send. */
 async function authenticate(
   request: Request,
-  env: Env,
+  config: Config,
   url: URL,
   deps: Deps,
 ): Promise<Editor | { response: Response }> {
-  const config = parseConfig(env);
   if (!config.access) {
     // Local development without Access: only on localhost, and only when the dev editor is set.
     if (config.devEditor && LOCAL_HOSTS.has(url.hostname)) return { email: config.devEditor };
@@ -162,6 +213,14 @@ async function authenticate(
   return editor ?? { response: error(401, "unauthorized") };
 }
 
+/** Signed in is not enough: the caller needs a role (OWNER_EMAIL or a row in `users`). */
+async function authorize(db: D1Database, config: Config, editor: Editor): Promise<Caller | null> {
+  const email = normalizeEmail(editor.email);
+  if (!email) return null;
+  const role = await users.roleOf(db, config.owner, email);
+  return role ? { email, role, owner: email === config.owner } : null;
+}
+
 export function createHandler(deps: Deps): ExportedHandler<Env> {
   return {
     async fetch(request, env): Promise<Response> {
@@ -172,9 +231,18 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
       if (parts[0] !== "v1") return error(404, "not found");
 
       if (parts[1] === "admin") {
-        const editor = await authenticate(request, env, url, deps);
+        const config = parseConfig(env);
+        const editor = await authenticate(request, config, url, deps);
         if ("response" in editor) return editor.response;
-        return handleAdmin(request, env, parts.slice(2), editor);
+        const caller = await authorize(env.DB, config, editor);
+        if (!caller) {
+          // Say which account it was, so the person can ask an admin to add exactly that one.
+          return json(
+            { error: "not a user of the admin", email: editor.email },
+            { status: 403, ...noStore },
+          );
+        }
+        return handleAdmin(request, env, parts.slice(2), caller, config.owner);
       }
       return handlePublic(request, env, parts.slice(1));
     },
