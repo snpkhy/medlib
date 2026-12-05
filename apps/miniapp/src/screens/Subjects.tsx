@@ -53,7 +53,7 @@ export function Subjects({ catalog, state }: { catalog: Catalog; state: State })
   return (
     <>
       <Header title={t.subjects.title} icon={<BookOpen size={22} />} />
-      <div className="stack">
+      <div className="stack stack--cards">
         {catalog.subjects.map((s) => {
           if (s.topics.length === 0) {
             return (

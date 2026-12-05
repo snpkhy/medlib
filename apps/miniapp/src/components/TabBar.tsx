@@ -1,4 +1,4 @@
-import { BookOpen, FlaskConical, GraduationCap, House, User } from "lucide-react";
+import { BookOpen, FlaskConical, GraduationCap, HeartPulse, House, User } from "lucide-react";
 import { useT } from "../lib/i18n";
 import { navigate } from "../lib/router";
 import { haptic } from "../lib/tg";
@@ -22,7 +22,14 @@ export function TabBar({ route }: { route: string }) {
   const { t } = useT();
   const active = activeTab(route);
   return (
-    <nav className="tabbar">
+    <nav className="tabbar" aria-label={t.appName}>
+      {/* Shown only on wide screens, where the tab bar becomes a side menu. */}
+      <span className="tabbar-brand" aria-hidden="true">
+        <span className="icon-tile">
+          <HeartPulse size={22} />
+        </span>
+        {t.appName}
+      </span>
       {TABS.map(({ path, key, Icon }) => (
         <button
           key={path}
