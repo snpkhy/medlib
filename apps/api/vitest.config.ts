@@ -15,6 +15,8 @@ export default defineConfig({
           bindings: {
             ACCESS_TEAM_DOMAIN: "https://medlib-test.cloudflareaccess.com",
             ACCESS_AUD: "test-aud",
+            // A developer's .dev.vars may set it; tests run as if behind Access.
+            DEV_EDITOR_EMAIL: "",
             TEST_MIGRATIONS: migrations,
             // The real shipped data, to prove the seed + API return exactly the app's files.
             TEST_SEED: JSON.stringify(seedStatements()),

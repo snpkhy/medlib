@@ -1,4 +1,3 @@
-import { describe, expect, it } from "vitest";
 import {
   isId,
   isQuestionNumber,
@@ -6,7 +5,8 @@ import {
   parseQuestion,
   parseSubject,
   parseTopic,
-} from "../src/validate";
+} from "@medlib/shared";
+import { describe, expect, it } from "vitest";
 
 const question = {
   q: " Питання? ",
