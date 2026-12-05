@@ -61,7 +61,7 @@ export function validClaims(overrides: Record<string, unknown> = {}): Record<str
   };
 }
 
-/** Calls the Worker with test keys and a fixed clock. */
+/** Calls the Worker with test keys and a fixed clock. A full URL in `path` sets the host. */
 export async function call(
   key: SigningKey,
   path: string,
@@ -76,10 +76,10 @@ export async function call(
   const fetchHandler = handler.fetch;
   if (!fetchHandler) throw new Error("handler has no fetch");
   const res = await fetchHandler(
-    new Request(`https://api.test${path}`, { ...init, headers }) as Request<
-      unknown,
-      IncomingRequestCfProperties
-    >,
+    new Request(path.startsWith("http") ? path : `https://api.test${path}`, {
+      ...init,
+      headers,
+    }) as Request<unknown, IncomingRequestCfProperties>,
     { ...env, ...envOverride },
     ctx,
   );

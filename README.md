@@ -33,7 +33,8 @@ apps/miniapp/      study web app (React + Vite): Telegram Mini App and a normal 
 apps/api/          content API (Cloudflare Worker + D1): subjects, topics, questions, exams
   migrations/      D1 migrations of the content database
   scripts/         seed from the app's JSON, wrangler config from environment variables
-packages/shared/   shared domain types, including the study content types
+apps/admin/        admin for editors (React + Vite), served by the content API at /admin/
+packages/shared/   shared domain types, study content types and their validators
 ```
 
 ## Setup from scratch
@@ -179,14 +180,15 @@ node apps/miniapp/scripts/import-medquiz.mjs path/to/index.html anatomy
 ## Content API (`apps/api`)
 
 A Cloudflare Worker with its own D1 database for the study content: subjects, topics, questions
-and mock exams. It is step 1 of moving the question bank out of static files. Next come the
-admin app (`apps/admin`), then the study app reading from this API. Until then the study app still
-uses `apps/miniapp/public/data`.
+and mock exams. It is step 1 of moving the question bank out of static files; step 2 is the admin app
+(`apps/admin`, below), and step 3 will switch the study app to this API. Until then the study app
+still uses `apps/miniapp/public/data`.
 
 | Route                                          | Who      | What                                       |
 | ---------------------------------------------- | -------- | ------------------------------------------ |
 | `GET /v1/catalog`                              | everyone | same shape as `public/data/index.json`     |
 | `GET /v1/topics/<subject>/<topic>`             | everyone | same shape as `public/data/<s>/<t>.json`   |
+| `GET /v1/admin/me`                             | editors  | `{email}` of the signed-in editor          |
 | `PUT`/`DELETE /v1/admin/subjects/<id>`         | editors  | create, update or delete a subject         |
 | `PUT`/`DELETE /v1/admin/topics/<s>/<t>`        | editors  | a topic of a subject                       |
 | `PUT`/`DELETE /v1/admin/questions/<s>/<t>/<n>` | editors  | a question: `{q, o, e, a, en?, position?}` |
@@ -206,6 +208,25 @@ pnpm db:seed:local      # copy the questions from apps/miniapp/public/data
 pnpm dev                # http://localhost:8788
 ```
 
+To use the admin locally without Access, copy `apps/api/.dev.vars.example` to `.dev.vars`. It
+sets `DEV_EDITOR_EMAIL`, which the API honours only on localhost and only while `ACCESS_*` are
+empty; deploys never include it.
+
+### Admin (`apps/admin`)
+
+A small React app for editors: subjects, topics, questions with their options and explanations
+(Ukrainian, with an optional English version), and mock exams. Its texts are in Ukrainian only.
+
+```sh
+pnpm dev:api     # the API on :8788, with apps/api/.dev.vars as above
+pnpm dev:admin   # http://localhost:5174/admin/ — sends /v1 calls to the API
+```
+
+On deploy the API Worker serves the admin build at `/admin/` (`deploy:*` builds it first). The
+admin page and `/v1/admin/*` share one host, so a single Access application with the paths
+`<host>/admin` and `<host>/v1/admin` protects both, and the browser's Access cookie reaches the
+API. When the Access session ends, the admin asks the editor to reload the page.
+
 ### Deploy (done by a person)
 
 The database IDs and Access settings are not in git. `scripts/wrangler-config.mjs` writes
@@ -215,15 +236,15 @@ first. Set `CONTENT_DB_ID`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in the environ
 
 1. `wrangler d1 create medlib-content-dev` (and `medlib-content-prod`); put the printed ID into
    `CONTENT_DB_ID`.
-2. In Cloudflare Zero Trust, create an Access application for the admin routes and copy its AUD
-   tag and your team domain.
+2. In Cloudflare Zero Trust, create an Access application for the paths `<host>/admin` and
+   `<host>/v1/admin`, and copy its AUD tag and your team domain.
 3. In `apps/api`: `pnpm db:migrate:dev`, `pnpm db:seed:dev`, `pnpm deploy:dev` (the same with
    `prod` for production).
 
 ## CI/CD
 
-- **CI** (`.github/workflows/ci.yml`) runs lint, typecheck, tests and the study app build on every
-  pull request. The check is called `checks`; add it to the `protect main` ruleset under
+- **CI** (`.github/workflows/ci.yml`) runs lint, typecheck, tests and the builds of the study app and
+  the admin on every pull request. The check is called `checks`; add it to the `protect main` ruleset under
   **Require status checks to pass** once it has run.
 - **Deploy** (`.github/workflows/deploy.yml`) runs the same checks on every push to `main`. It
   deploys only what you switch on with repository variables (Settings → Secrets and variables →
@@ -285,6 +306,7 @@ it: it becomes instructions the agent follows.
 | `pnpm dev`                                | local worker                         |
 | `pnpm dev:miniapp` / `pnpm build:miniapp` | tests app: dev server / build        |
 | `pnpm dev:api`                            | content API on http://localhost:8788 |
+| `pnpm dev:admin` / `pnpm build:admin`     | admin: dev server (:5174) / build    |
 | `pnpm deploy:miniapp`                     | deploy tests app to Cloudflare Pages |
 | `pnpm deploy:dev` / `pnpm deploy:prod`    | deploy                               |
 | `pnpm db:migrate:{local,dev,prod}`        | apply D1 migrations                  |

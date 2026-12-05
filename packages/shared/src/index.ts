@@ -1,6 +1,7 @@
 /** Shared domain types, used by the bot, the content API and the study app. */
 
 export * from "./content";
+export * from "./validate";
 
 export const MATERIAL_TYPES = [
   "lecture",

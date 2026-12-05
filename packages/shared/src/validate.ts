@@ -1,5 +1,5 @@
-/** Parses request bodies and path ids from the admin into typed values. */
-import type { LocalText, QuestionText } from "@medlib/shared";
+/** Parses admin request bodies and path ids into typed values; shared by the API and the admin. */
+import type { LocalText, QuestionText } from "./content";
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 

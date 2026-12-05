@@ -13,6 +13,7 @@ exams, a 3D atlas and calculators. The users are Ukrainian medical students.
 | `apps/bot`        | grammY bot on Cloudflare Workers with D1. Phase 1 of `SPEC.md` is built.     |
 | `apps/miniapp`    | React + Vite static app. One build runs as a Telegram Mini App and a website |
 | `apps/api`        | Content API on Cloudflare Workers with D1: subjects, topics, questions       |
+| `apps/admin`      | React + Vite admin for editors, served by the API Worker at `/admin/`        |
 | `packages/shared` | Code shared by the apps, including the study content types                   |
 
 ## Commands
@@ -23,6 +24,8 @@ pnpm check            # lint + typecheck + tests; run it before every commit
 pnpm format           # fix formatting and lint problems (Biome)
 pnpm dev:miniapp      # study app on http://localhost:5173
 pnpm build:miniapp    # typecheck and build the study app
+pnpm dev:api          # content API on :8788 (local D1; see README)
+pnpm dev:admin        # admin on http://localhost:5174/admin/
 pnpm dev              # bot worker on :8787 (needs apps/bot/.dev.vars)
 ```
 

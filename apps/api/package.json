@@ -14,8 +14,8 @@
     "db:migrate:prod": "node scripts/wrangler-config.mjs production && wrangler d1 migrations apply DB --remote --config wrangler.production.json",
     "db:seed:dev": "node scripts/wrangler-config.mjs dev && node scripts/seed-sql.mjs && wrangler d1 execute DB --remote --config wrangler.dev.json --file .wrangler/seed.sql",
     "db:seed:prod": "node scripts/wrangler-config.mjs production && node scripts/seed-sql.mjs && wrangler d1 execute DB --remote --config wrangler.production.json --file .wrangler/seed.sql",
-    "deploy:dev": "node scripts/wrangler-config.mjs dev && wrangler deploy --config wrangler.dev.json",
-    "deploy:prod": "node scripts/wrangler-config.mjs production && wrangler deploy --config wrangler.production.json"
+    "deploy:dev": "pnpm --filter @medlib/admin build && node scripts/wrangler-config.mjs dev --assets && wrangler deploy --config wrangler.dev.json",
+    "deploy:prod": "pnpm --filter @medlib/admin build && node scripts/wrangler-config.mjs production --assets && wrangler deploy --config wrangler.production.json"
   },
   "dependencies": {
     "@medlib/shared": "workspace:*"

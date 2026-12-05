@@ -1,0 +1,4 @@
+# Local development only. Copy to .dev.vars (ignored by git).
+# Lets the admin work on localhost without Cloudflare Access, as this editor. The API refuses it
+# on any other host and when ACCESS_* are set; deploys never include it.
+DEV_EDITOR_EMAIL=editor@localhost
