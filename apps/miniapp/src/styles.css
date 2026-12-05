@@ -837,21 +837,101 @@ button.row:not(:disabled):active {
 
 /* ---------- lab ---------- */
 
-.grid {
+/* ---------- lab ---------- */
+
+.hub {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.hub-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
+  text-align: left;
+  min-width: 0;
+}
+
+.hub-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.hub-head .chev {
+  margin-left: auto;
+}
+
+.hub-card strong {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.hub-card small {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.hub-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.hub-groups .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--tint);
+  color: var(--primary);
+}
+
+.hub-meta {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.badge--new {
+  background: var(--tint);
+  color: var(--primary);
+}
+
+.hub-card:active,
+.atlas-group-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.model-grid {
+  display: grid;
   gap: 10px;
 }
 
 .model-card {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
   border-radius: 18px;
   background: var(--card);
   border: 1px solid var(--line);
   box-shadow: var(--card-shadow);
+  text-align: left;
   min-width: 0;
 }
 
@@ -1171,8 +1251,12 @@ button.row:not(:disabled):active {
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   }
 
-  .grid {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  .hub {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .model-grid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   }
 
   .tiles--2 {
@@ -1383,6 +1467,7 @@ button.row:not(:disabled):active {
 }
 
 button.row:not(:disabled):hover .row-icon,
+.hub-card:hover .icon-tile,
 .card--link:hover .row-icon,
 .model-card:hover .row-icon {
   transform: scale(1.08) rotate(-4deg);
@@ -1495,15 +1580,14 @@ button.row:not(:disabled):hover .row-icon,
 
 /* ---------- ECG simulator ---------- */
 
-.ecg-promo-line {
+.hub-ecg {
   width: 100%;
-  height: 40px;
-  margin: 2px 0 -4px;
+  height: 32px;
 }
 
-.ecg-promo-line polyline {
+.hub-ecg polyline {
   fill: none;
-  stroke: var(--hero-text);
+  stroke: var(--primary);
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
