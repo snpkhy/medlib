@@ -47,7 +47,8 @@ export function SubjectScreen({
             items={subject.topics.map((topic) => ({
               key: topic.id,
               to: { name: "topic", subjectId: subject.id, topicId: topic.id },
-              title: topic.num ? `${topic.num}. ${topic.title.uk}` : topic.title.uk,
+              lead: topic.num || "·",
+              title: topic.title.uk,
               meta: `${topic.id} · ${t.questionCount(topic.ns.length)}`,
             }))}
           />

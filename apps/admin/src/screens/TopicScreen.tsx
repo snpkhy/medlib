@@ -137,7 +137,8 @@ function QuestionList({
           items={data.data.questions.map((q) => ({
             key: q.n,
             to: { name: "question", subjectId, topicId: topic.id, n: q.n },
-            title: `${q.n}. ${q.q}`,
+            lead: q.n,
+            title: q.q,
             meta: q.en ? "uk · en" : "uk",
           }))}
         />

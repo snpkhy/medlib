@@ -1,6 +1,13 @@
 /** Texts of the admin. Editors are Ukrainian, so the admin is in Ukrainian only. */
 export const t = {
   title: "MedLib · адмінка",
+  brand: "MedLib",
+  brandSub: "Адмінка",
+  content: "Контент",
+  contentIntro: "Предмети, теми й питання, які студенти бачать у застосунку.",
+  menu: "Відкрити меню",
+  closeMenu: "Закрити меню",
+  examsShort: "Іспити",
   loading: "Завантаження…",
   loadFailed: "Не вдалося завантажити. Спробуйте ще раз.",
   retry: "Спробувати ще",
@@ -29,6 +36,7 @@ export const t = {
   roleHelp:
     "Адміністратор: усе й керування користувачами. Редактор: змінює контент. Перегляд: лише дивиться.",
   users: "Користувачі",
+  whoHasAccess: "Хто має доступ",
   usersIntro:
     "Вхід лише через Google. Додайте адресу Google-акаунта людини й оберіть роль; без цього вона не зможе нічого відкрити.",
   owner: "власник",
