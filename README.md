@@ -242,14 +242,17 @@ first. Set `CONTENT_DB_ID`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in the environ
 `AGENTS.md` holds the rules for AI coding agents; `CLAUDE.md` imports it for Claude Code. The
 project skills live in `.claude/skills`:
 
-| Skill        | What it does                                                           |
-| ------------ | ---------------------------------------------------------------------- |
-| `commit`     | checks, branch off `main`, staged by name, commit message in one style |
-| `create-pr`  | pushes the branch, fills in the pull request template, watches CI      |
-| `typescript` | the strict TypeScript rules and how this codebase models data          |
-| `react-ui`   | where screens, logic, texts and styles go in the study app             |
-| `bot`        | handlers, texts, settings and D1 migrations of the bot                 |
-| `testing`    | what to test, where, and how the bot tests run                         |
+| Skill            | What it does                                                           |
+| ---------------- | ---------------------------------------------------------------------- |
+| `commit`         | checks, branch off `main`, staged by name, commit message in one style |
+| `create-pr`      | pushes the branch, fills in the pull request template, watches CI      |
+| `typescript`     | the strict TypeScript rules and how this codebase models data          |
+| `react-ui`       | where screens, logic, texts and styles go in the study app             |
+| `bot`            | handlers, texts, settings and D1 migrations of the bot                 |
+| `testing`        | what to test, where, and how the bot tests run                         |
+| `api`            | building HTTP API routes in TypeScript with security practices         |
+| `commit-message` | how to write a commit subject and body in this repo's style            |
+| `pr-description` | how to write a pull request title and description                      |
 
 More skills can be added from [skills.sh](https://www.skills.sh/). Read a skill before installing
 it: it becomes instructions the agent follows.

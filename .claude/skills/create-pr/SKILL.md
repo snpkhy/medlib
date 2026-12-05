@@ -16,11 +16,9 @@ description: Open a GitHub pull request for the current medlib branch. Use when 
 4. **Push.** `git push -u origin HEAD`. Never force-push a branch somebody else works on.
 5. **Look for an open pull request.** `gh pr view --json url,state`. If one is open for this
    branch, the push already updated it: report its URL and skip step 6.
-6. **Create it.**
-   - Title: same style as a commit subject (English, imperative, at most 72 characters).
-   - Body: fill in `.github/pull_request_template.md` — what, why, how it was checked. Say plainly
-     what was not checked. For a change you can see in the app, name the screens you looked at.
-   - `gh pr create --base main --title "<title>" --body-file <file>`
+6. **Create it.** Write the title and body with the `pr-description` skill (it fills in
+   `.github/pull_request_template.md`), save the body to a file outside the repo, then run
+   `gh pr create --base main --title "<title>" --body-file <file>`.
 7. **Watch the checks.** `gh pr checks --watch`. If a check fails, read the log with
    `gh run view --log-failed`, fix the cause, commit and push again.
 8. **Report** the pull request URL and the state of the checks. Do not merge and do not approve;
