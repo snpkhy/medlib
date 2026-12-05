@@ -1,0 +1,158 @@
+import {
+  ACCESS_HEADER,
+  type Editor,
+  fetchAccessKeys,
+  type LoadKeys,
+  verifyAccessToken,
+} from "./access";
+import * as content from "./content";
+import { type Env, parseConfig } from "./env";
+import {
+  isId,
+  isQuestionNumber,
+  type Parsed,
+  parseExam,
+  parseQuestion,
+  parseSubject,
+  parseTopic,
+} from "./validate";
+
+/** Public reads may be a minute stale; admin edits show up after that. */
+const PUBLIC_CACHE = "public, max-age=60";
+
+function json(data: unknown, init: ResponseInit = {}): Response {
+  const headers = new Headers(init.headers);
+  headers.set("content-type", "application/json; charset=utf-8");
+  return new Response(JSON.stringify(data), { ...init, headers });
+}
+
+function error(status: number, message: string): Response {
+  return json({ error: message }, { status, headers: { "cache-control": "no-store" } });
+}
+
+function publicJson(data: unknown): Response {
+  return json(data, {
+    headers: { "cache-control": PUBLIC_CACHE, "access-control-allow-origin": "*" },
+  });
+}
+
+async function readBody<T>(
+  request: Request,
+  parse: (body: unknown) => Parsed<T>,
+): Promise<Parsed<T>> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return { ok: false, error: "body must be valid JSON" };
+  }
+  return parse(body);
+}
+
+/** `/v1/catalog` and `/v1/topics/<subject>/<topic>`: open to everyone, same shape as the app's files. */
+async function handlePublic(request: Request, env: Env, parts: string[]): Promise<Response> {
+  if (request.method !== "GET") return error(405, "method not allowed");
+  const [resource, subjectId = "", topicId = "", ...rest] = parts;
+  if (resource === "catalog" && parts.length === 1) {
+    return publicJson(await content.getCatalog(env.DB));
+  }
+  if (resource === "topics" && rest.length === 0 && isId(subjectId) && isId(topicId)) {
+    const topic = await content.getTopic(env.DB, subjectId, topicId);
+    return topic ? publicJson(topic) : error(404, "topic not found");
+  }
+  return error(404, "not found");
+}
+
+const ok = (): Response => json({ ok: true }, { headers: { "cache-control": "no-store" } });
+const done = (found: boolean, what: string): Response =>
+  found ? ok() : error(404, `${what} not found`);
+
+/** `/v1/admin/...`: PUT creates or updates, DELETE removes. Only for editors let in by Access. */
+async function handleAdmin(
+  request: Request,
+  env: Env,
+  parts: string[],
+  editor: Editor,
+): Promise<Response> {
+  const { method } = request;
+  if (method !== "PUT" && method !== "DELETE") return error(405, "method not allowed");
+  const [resource, a = "", b = "", c = "", ...rest] = parts;
+  const db = env.DB;
+  if (rest.length > 0) return error(404, "not found");
+
+  if (resource === "subjects" && parts.length === 2 && isId(a)) {
+    if (method === "DELETE") return done(await content.deleteSubject(db, a), "subject");
+    const input = await readBody(request, parseSubject);
+    if (!input.ok) return error(400, input.error);
+    await content.putSubject(db, a, input.value, editor.email);
+    return ok();
+  }
+
+  if (resource === "topics" && parts.length === 3 && isId(a) && isId(b)) {
+    if (method === "DELETE") return done(await content.deleteTopic(db, a, b), "topic");
+    const input = await readBody(request, parseTopic);
+    if (!input.ok) return error(400, input.error);
+    if (!(await content.subjectExists(db, a))) return error(404, "subject not found");
+    await content.putTopic(db, a, b, input.value, editor.email);
+    return ok();
+  }
+
+  if (resource === "questions" && parts.length === 4 && isId(a) && isId(b) && isQuestionNumber(c)) {
+    if (method === "DELETE") return done(await content.deleteQuestion(db, a, b, c), "question");
+    const input = await readBody(request, parseQuestion);
+    if (!input.ok) return error(400, input.error);
+    if (!(await content.topicExists(db, a, b))) return error(404, "topic not found");
+    await content.putQuestion(db, a, b, c, input.value, editor.email);
+    return ok();
+  }
+
+  if (resource === "exams" && parts.length === 2 && isId(a)) {
+    if (method === "DELETE") return done(await content.deleteExam(db, a), "exam");
+    const input = await readBody(request, parseExam);
+    if (!input.ok) return error(400, input.error);
+    for (const id of input.value.subjects) {
+      if (!(await content.subjectExists(db, id))) return error(400, `unknown subject "${id}"`);
+    }
+    await content.putExam(db, a, input.value, editor.email);
+    return ok();
+  }
+
+  return error(404, "not found");
+}
+
+export interface Deps {
+  loadKeys: LoadKeys;
+  /** Seconds since the epoch. */
+  now: () => number;
+}
+
+export function createHandler(deps: Deps): ExportedHandler<Env> {
+  return {
+    async fetch(request, env): Promise<Response> {
+      const url = new URL(request.url);
+      const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+
+      if (url.pathname === "/health" && request.method === "GET") return new Response("ok");
+      if (parts[0] !== "v1") return error(404, "not found");
+
+      if (parts[1] === "admin") {
+        const config = parseConfig(env);
+        if (!config.access) return error(503, "admin is not configured");
+        const editor = await verifyAccessToken(
+          request.headers.get(ACCESS_HEADER),
+          config.access,
+          deps.loadKeys,
+          deps.now(),
+        );
+        if (!editor) return error(401, "unauthorized");
+        return handleAdmin(request, env, parts.slice(2), editor);
+      }
+      return handlePublic(request, env, parts.slice(1));
+    },
+  };
+}
+
+export default createHandler({
+  loadKeys: fetchAccessKeys,
+  now: () => Math.floor(Date.now() / 1000),
+});

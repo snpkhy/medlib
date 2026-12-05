@@ -12,7 +12,8 @@ exams, a 3D atlas and calculators. The users are Ukrainian medical students.
 | ----------------- | ---------------------------------------------------------------------------- |
 | `apps/bot`        | grammY bot on Cloudflare Workers with D1. Phase 1 of `SPEC.md` is built.     |
 | `apps/miniapp`    | React + Vite static app. One build runs as a Telegram Mini App and a website |
-| `packages/shared` | Code shared by both                                                          |
+| `apps/api`        | Content API on Cloudflare Workers with D1: subjects, topics, questions       |
+| `packages/shared` | Code shared by the apps, including the study content types                   |
 
 ## Commands
 
@@ -64,6 +65,8 @@ Project skills live in `.claude/skills`. Read the one that fits before you start
 - Bot tokens live in `apps/bot/.dev.vars` (ignored by git) and in Cloudflare secrets. Never print
   them, paste them into chat, or commit them.
 - The placeholder IDs in `apps/bot/wrangler.toml` are filled in by a person, not guessed.
+- The content API's database ID and Access settings come from environment variables
+  (`apps/api/.env.example`). Never commit `.env.*` files or the generated `wrangler.<env>.json`.
 
 ## Git and releases
 

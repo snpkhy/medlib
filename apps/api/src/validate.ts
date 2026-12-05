@@ -1,0 +1,154 @@
+/** Parses request bodies and path ids from the admin into typed values. */
+import type { LocalText, QuestionText } from "@medlib/shared";
+
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+
+const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+/** Question numbers as in the curriculum: "12", "1.1", "22a.3". */
+const NUMBER = /^[0-9A-Za-z][0-9A-Za-z._-]{0,31}$/;
+
+export function isId(value: string): boolean {
+  return ID.test(value);
+}
+
+export function isQuestionNumber(value: string): boolean {
+  return NUMBER.test(value);
+}
+
+function fail<T>(error: string): Parsed<T> {
+  return { ok: false, error };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
+function localText(value: unknown, field: string): Parsed<LocalText> {
+  if (!isRecord(value)) return fail(`${field} must be an object {uk, en?}`);
+  const uk = text(value.uk);
+  if (!uk) return fail(`${field}.uk is required`);
+  if (value.en === undefined || value.en === null || value.en === "") {
+    return { ok: true, value: { uk } };
+  }
+  const en = text(value.en);
+  if (!en) return fail(`${field}.en must be a string`);
+  return { ok: true, value: { uk, en } };
+}
+
+function position(value: unknown): Parsed<number | null> {
+  if (value === undefined || value === null) return { ok: true, value: null };
+  if (!Number.isSafeInteger(value) || (value as number) < 0) {
+    return fail("position must be a whole number ≥ 0");
+  }
+  return { ok: true, value: value as number };
+}
+
+export interface SubjectInput {
+  name: LocalText;
+  /** null keeps the current place, or puts a new row last. */
+  position: number | null;
+}
+
+export function parseSubject(body: unknown): Parsed<SubjectInput> {
+  if (!isRecord(body)) return fail("body must be a JSON object");
+  const name = localText(body.name, "name");
+  if (!name.ok) return name;
+  const pos = position(body.position);
+  if (!pos.ok) return pos;
+  return { ok: true, value: { name: name.value, position: pos.value } };
+}
+
+export interface TopicInput {
+  num: string | null;
+  title: LocalText;
+  position: number | null;
+}
+
+export function parseTopic(body: unknown): Parsed<TopicInput> {
+  if (!isRecord(body)) return fail("body must be a JSON object");
+  const title = localText(body.title, "title");
+  if (!title.ok) return title;
+  let num: string | null = null;
+  if (body.num !== undefined && body.num !== null && body.num !== "") {
+    num = text(body.num);
+    if (!num || num.length > 16) return fail("num must be a short string");
+  }
+  const pos = position(body.position);
+  if (!pos.ok) return pos;
+  return { ok: true, value: { num, title: title.value, position: pos.value } };
+}
+
+function questionText(value: unknown, field: string): Parsed<QuestionText> {
+  if (!isRecord(value)) return fail(`${field} must be an object {q, o, e}`);
+  const q = text(value.q);
+  if (!q) return fail(`${field}.q is required`);
+  const { o, e } = value;
+  if (!Array.isArray(o) || o.length < 2) return fail(`${field}.o needs at least 2 options`);
+  const options = o.map(text);
+  if (options.some((x) => x === null)) return fail(`${field}.o options must be non-empty strings`);
+  if (!Array.isArray(e) || e.length !== o.length) {
+    return fail(`${field}.e needs one explanation per option`);
+  }
+  if (e.some((x) => typeof x !== "string")) return fail(`${field}.e explanations must be strings`);
+  return {
+    ok: true,
+    value: { q, o: options as string[], e: (e as string[]).map((x) => x.trim()) },
+  };
+}
+
+export interface QuestionInput {
+  text: QuestionText;
+  /** Index of the correct option. */
+  a: number;
+  en: QuestionText | null;
+  position: number | null;
+}
+
+export function parseQuestion(body: unknown): Parsed<QuestionInput> {
+  if (!isRecord(body)) return fail("body must be a JSON object");
+  const main = questionText(body, "question");
+  if (!main.ok) return main;
+  const count = main.value.o.length;
+  if (!Number.isSafeInteger(body.a) || (body.a as number) < 0 || (body.a as number) >= count) {
+    return fail(`a must be the index of the correct option, 0…${count - 1}`);
+  }
+  let en: QuestionText | null = null;
+  if (body.en !== undefined && body.en !== null) {
+    const parsed = questionText(body.en, "en");
+    if (!parsed.ok) return parsed;
+    if (parsed.value.o.length !== count) return fail("en must have as many options as uk");
+    en = parsed.value;
+  }
+  const pos = position(body.position);
+  if (!pos.ok) return pos;
+  return {
+    ok: true,
+    value: { text: main.value, a: body.a as number, en, position: pos.value },
+  };
+}
+
+export interface ExamInput {
+  name: LocalText;
+  subjects: string[];
+  position: number | null;
+}
+
+export function parseExam(body: unknown): Parsed<ExamInput> {
+  if (!isRecord(body)) return fail("body must be a JSON object");
+  const name = localText(body.name, "name");
+  if (!name.ok) return name;
+  const { subjects } = body;
+  if (!Array.isArray(subjects) || subjects.some((s) => typeof s !== "string" || !isId(s))) {
+    return fail("subjects must be a list of subject ids");
+  }
+  const pos = position(body.position);
+  if (!pos.ok) return pos;
+  return {
+    ok: true,
+    value: { name: name.value, subjects: [...new Set(subjects as string[])], position: pos.value },
+  };
+}
