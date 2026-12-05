@@ -15,9 +15,11 @@ import {
 import { ErrorState, Header, ProgressBar, SectionLabel } from "../components/ui";
 import { percent } from "../lib/format";
 import { dict, useT } from "../lib/i18n";
+import { lessonPath, topicEntry } from "../lib/lesson";
 import { SESSION_LIMIT, type State, shuffle, tally, topicRun } from "../lib/progress";
 import { navigate } from "../lib/router";
 import { actions } from "../lib/store";
+import { inTelegram } from "../lib/tg";
 import {
   type Catalog,
   type LocalText,
@@ -150,7 +152,11 @@ export function Subject({ subject, state }: { subject: SubjectMeta | undefined; 
               key={topic.id}
               type="button"
               className="row"
-              onClick={() => run("topic", topic.title, topicRun(state, ids))}
+              onClick={() =>
+                topicEntry(inTelegram) === "lesson"
+                  ? navigate(lessonPath(subject.id, topic.id))
+                  : run("topic", topic.title, topicRun(state, ids))
+              }
             >
               <span className={`row-icon${complete ? " row-icon--ok" : ""}`}>
                 {complete ? <Check size={20} /> : (topic.num ?? "•")}

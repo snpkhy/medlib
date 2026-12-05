@@ -110,14 +110,16 @@ Logs: `pnpm --filter @medlib/bot exec wrangler tail --env dev`.
 A static web app. The same build opens as a **Telegram Mini App** (from a button in the bot) and
 as a **normal website** in any browser. Ukrainian and English, light and dark theme.
 
-| Tab            | What it does                                                                        |
-| -------------- | ----------------------------------------------------------------------------------- |
-| Головна / Home | Continue a session, today's stats, spaced repetition, work on mistakes              |
-| Предмети       | Subjects → topics → test with the correct answer and explanations after each answer |
-| КРОК / STEP    | Timed mock exams STEP 1 and STEP 2 (1 min per question), results only at the end    |
-| Лабораторія    | 3D atlas (tap a structure to see its Latin and local name) and medical calculators  |
-| Профіль        | Statistics, language, theme, reset                                                  |
+| Tab            | What it does                                                                       |
+| -------------- | ---------------------------------------------------------------------------------- |
+| Головна / Home | Continue a session, today's stats, spaced repetition, work on mistakes             |
+| Предмети       | Subjects → topics → a lesson, then a test with explanations after each answer      |
+| КРОК / STEP    | Timed mock exams STEP 1 and STEP 2 (1 min per question), results only at the end   |
+| Лабораторія    | 3D atlas (tap a structure to see its Latin and local name) and medical calculators |
+| Профіль        | Statistics, language, theme, reset                                                 |
 
+- A topic opens as a lesson only on the website: every question with its correct answer and
+  explanation, then the test. The Mini App has tests only, so there a topic opens the test.
 - Progress is stored in `localStorage` on the device. Sign-in (Telegram / Google) and syncing
   between devices are **not built yet**; they need a server API.
 - Questions are in Ukrainian; English exists only where the source had a translation.
