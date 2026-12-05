@@ -74,105 +74,114 @@ export function Home({ state }: { state: State }) {
         }
       />
 
-      {session ? (
-        <section className="hero">
-          <p className="eyebrow">{session.exam ? t.krok.inProgress : t.home.continueLabel}</p>
-          <h3>{loc(session.title, lang)}</h3>
-          <p>{t.home.questionOf(session.index + 1, session.qids.length)}</p>
-          <ProgressBar value={percent(session.index, session.qids.length)} />
-          <button type="button" className="btn btn--primary" onClick={() => navigate("/quiz")}>
-            {t.common.continue} <ArrowRight size={20} />
-          </button>
-        </section>
-      ) : (
-        <section className="hero">
-          <p className="eyebrow">{started ? t.home.nextLabel : t.home.startLabel}</p>
-          <h3>{started ? t.home.nextTitle : t.home.firstTitle(tgUser()?.first_name)}</h3>
-          <p>{started ? t.home.nextText : t.home.firstText}</p>
-          <button type="button" className="btn btn--primary" onClick={() => navigate("/subjects")}>
-            {t.home.toSubjects} <ArrowRight size={20} />
-          </button>
-        </section>
-      )}
+      <div className="columns">
+        <div className="column">
+          {session ? (
+            <section className="hero">
+              <p className="eyebrow">{session.exam ? t.krok.inProgress : t.home.continueLabel}</p>
+              <h3>{loc(session.title, lang)}</h3>
+              <p>{t.home.questionOf(session.index + 1, session.qids.length)}</p>
+              <ProgressBar value={percent(session.index, session.qids.length)} />
+              <button type="button" className="btn btn--primary" onClick={() => navigate("/quiz")}>
+                {t.common.continue} <ArrowRight size={20} />
+              </button>
+            </section>
+          ) : (
+            <section className="hero">
+              <p className="eyebrow">{started ? t.home.nextLabel : t.home.startLabel}</p>
+              <h3>{started ? t.home.nextTitle : t.home.firstTitle(tgUser()?.first_name)}</h3>
+              <p>{started ? t.home.nextText : t.home.firstText}</p>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => navigate("/subjects")}
+              >
+                {t.home.toSubjects} <ArrowRight size={20} />
+              </button>
+            </section>
+          )}
 
-      <SectionLabel>{t.home.today}</SectionLabel>
-      <div className="tiles">
-        <div className="tile">
-          <strong>{today.n}</strong>
-          <span>{t.home.answers}</span>
+          <SectionLabel>{t.home.today}</SectionLabel>
+          <div className="tiles">
+            <div className="tile">
+              <strong>{today.n}</strong>
+              <span>{t.home.answers}</span>
+            </div>
+            <div className="tile">
+              <strong>{today.n > 0 ? `${percent(today.ok, today.n)}%` : "—"}</strong>
+              <span>{t.home.accuracy}</span>
+            </div>
+            <div className="tile">
+              <strong>{days}</strong>
+              <span>{t.n.daysInRow(days)}</span>
+            </div>
+          </div>
         </div>
-        <div className="tile">
-          <strong>{today.n > 0 ? `${percent(today.ok, today.n)}%` : "—"}</strong>
-          <span>{t.home.accuracy}</span>
-        </div>
-        <div className="tile">
-          <strong>{days}</strong>
-          <span>{t.n.daysInRow(days)}</span>
-        </div>
-      </div>
+        <div className="column">
+          <SectionLabel>{t.home.review}</SectionLabel>
+          <div className="list">
+            <button
+              type="button"
+              className="row"
+              disabled={due.length === 0}
+              onClick={() => start("review", due)}
+            >
+              <span className="row-icon">
+                <RotateCcw size={20} />
+              </span>
+              <span className="row-text">
+                <strong>{t.home.dueTitle}</strong>
+                <small>
+                  {due.length > 0 ? t.home.dueSome(t.n.questions(due.length)) : t.home.dueNone}
+                </small>
+              </span>
+              {due.length > 0 && <ChevronRight size={20} className="chev" />}
+            </button>
+            <button
+              type="button"
+              className="row"
+              disabled={mistakes.length === 0}
+              onClick={() => start("mistakes", mistakes)}
+            >
+              <span className="row-icon">
+                <Target size={20} />
+              </span>
+              <span className="row-text">
+                <strong>{t.home.mistakesTitle}</strong>
+                <small>
+                  {mistakes.length > 0
+                    ? t.home.mistakesSome(t.n.questions(mistakes.length))
+                    : t.home.mistakesNone}
+                </small>
+              </span>
+              {mistakes.length > 0 && <ChevronRight size={20} className="chev" />}
+            </button>
+          </div>
 
-      <SectionLabel>{t.home.review}</SectionLabel>
-      <div className="list">
-        <button
-          type="button"
-          className="row"
-          disabled={due.length === 0}
-          onClick={() => start("review", due)}
-        >
-          <span className="row-icon">
-            <RotateCcw size={20} />
-          </span>
-          <span className="row-text">
-            <strong>{t.home.dueTitle}</strong>
-            <small>
-              {due.length > 0 ? t.home.dueSome(t.n.questions(due.length)) : t.home.dueNone}
-            </small>
-          </span>
-          {due.length > 0 && <ChevronRight size={20} className="chev" />}
-        </button>
-        <button
-          type="button"
-          className="row"
-          disabled={mistakes.length === 0}
-          onClick={() => start("mistakes", mistakes)}
-        >
-          <span className="row-icon">
-            <Target size={20} />
-          </span>
-          <span className="row-text">
-            <strong>{t.home.mistakesTitle}</strong>
-            <small>
-              {mistakes.length > 0
-                ? t.home.mistakesSome(t.n.questions(mistakes.length))
-                : t.home.mistakesNone}
-            </small>
-          </span>
-          {mistakes.length > 0 && <ChevronRight size={20} className="chev" />}
-        </button>
-      </div>
-
-      <SectionLabel>{t.home.more}</SectionLabel>
-      <div className="list">
-        <button type="button" className="row" onClick={() => navigate("/krok")}>
-          <span className="row-icon">
-            <GraduationCap size={20} />
-          </span>
-          <span className="row-text">
-            <strong>{t.home.exam}</strong>
-            <small>{t.home.examText}</small>
-          </span>
-          <ChevronRight size={20} className="chev" />
-        </button>
-        <button type="button" className="row" onClick={() => navigate("/lab")}>
-          <span className="row-icon">
-            <Box size={20} />
-          </span>
-          <span className="row-text">
-            <strong>{t.home.atlas}</strong>
-            <small>{t.home.atlasText}</small>
-          </span>
-          <ChevronRight size={20} className="chev" />
-        </button>
+          <SectionLabel>{t.home.more}</SectionLabel>
+          <div className="list">
+            <button type="button" className="row" onClick={() => navigate("/krok")}>
+              <span className="row-icon">
+                <GraduationCap size={20} />
+              </span>
+              <span className="row-text">
+                <strong>{t.home.exam}</strong>
+                <small>{t.home.examText}</small>
+              </span>
+              <ChevronRight size={20} className="chev" />
+            </button>
+            <button type="button" className="row" onClick={() => navigate("/lab")}>
+              <span className="row-icon">
+                <Box size={20} />
+              </span>
+              <span className="row-text">
+                <strong>{t.home.atlas}</strong>
+                <small>{t.home.atlasText}</small>
+              </span>
+              <ChevronRight size={20} className="chev" />
+            </button>
+          </div>
+        </div>
       </div>
     </>
   );
