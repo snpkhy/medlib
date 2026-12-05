@@ -2,6 +2,7 @@ import {
   canEdit,
   canManageUsers,
   isId,
+  isLogLevel,
   isQuestionNumber,
   type Me,
   normalizeEmail,
@@ -16,6 +17,7 @@ import {
 import { ACCESS_HEADER, type Editor, type LoadKeys, verifyAccessToken } from "./access";
 import * as content from "./content";
 import { type Config, type Env, parseConfig } from "./env";
+import { listLogs, writeLog } from "./logs";
 import * as users from "./users";
 
 /** Public reads may be a minute stale; admin edits show up after that. */
@@ -106,6 +108,7 @@ async function handleAdmin(
     return json(me, noStore);
   }
   if (parts[0] === "users") return handleUsers(request, env, parts.slice(1), caller, owner);
+  if (parts[0] === "logs" && parts.length === 1) return handleLogs(request, env, caller);
 
   if (method !== "PUT" && method !== "DELETE") return error(405, "method not allowed");
   if (!canEdit(caller.role)) return error(403, "your role cannot change content");
@@ -174,7 +177,7 @@ async function handleUsers(
   const email = normalizeEmail(parts[0]);
   if (!email) return error(400, "not an email address");
   // Nobody can lock themselves or the owner out.
-  if (email === owner) return error(400, "the owner is set by OWNER_EMAIL and is always an admin");
+  if (email === owner) return error(400, "the owner cannot be changed or removed");
   if (email === caller.email) return error(400, "you cannot change your own role");
 
   if (method === "DELETE") return done(await users.deleteUser(env.DB, email), "user");
@@ -182,6 +185,47 @@ async function handleUsers(
   if ("response" in input) return input.response;
   await users.putUser(env.DB, email, input.value.role, caller.email);
   return ok();
+}
+
+/** `/v1/admin/logs?level=<info|warn|error>&before=<id>`: for admins and editors. */
+async function handleLogs(request: Request, env: Env, caller: Caller): Promise<Response> {
+  if (request.method !== "GET") return error(405, "method not allowed");
+  if (!canEdit(caller.role)) return error(403, "your role cannot read the logs");
+  const query = new URL(request.url).searchParams;
+  const level = query.get("level");
+  if (level !== null && !isLogLevel(level)) return error(400, "unknown log level");
+  const beforeText = query.get("before");
+  const before = beforeText === null ? null : Number(beforeText);
+  if (before !== null && !(Number.isSafeInteger(before) && before > 0)) {
+    return error(400, "before must be a positive whole number");
+  }
+  return json(await listLogs(env.DB, { level, before }), noStore);
+}
+
+/** The reason in an error response, for the log. */
+async function reasonOf(response: Response): Promise<string | null> {
+  try {
+    const body = (await response.clone().json()) as { error?: unknown };
+    return typeof body.error === "string" ? body.error : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Changes are logged; reads are not, except when they fail on the server. */
+async function logAdminResult(
+  db: D1Database,
+  request: Request,
+  target: string,
+  actor: string,
+  response: Response,
+): Promise<void> {
+  const change = request.method === "PUT" || request.method === "DELETE";
+  const { status } = response;
+  if (!change && status < 500) return;
+  const level = status >= 500 ? "error" : status >= 400 ? "warn" : "info";
+  const message = status >= 400 ? await reasonOf(response) : null;
+  await writeLog(db, { level, actor, method: request.method, target, status, message });
 }
 
 export interface Deps {
@@ -225,26 +269,61 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
   return {
     async fetch(request, env): Promise<Response> {
       const url = new URL(request.url);
-      const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
-
-      if (url.pathname === "/health" && request.method === "GET") return new Response("ok");
-      if (parts[0] !== "v1") return error(404, "not found");
-
-      if (parts[1] === "admin") {
-        const config = parseConfig(env);
-        const editor = await authenticate(request, config, url, deps);
-        if ("response" in editor) return editor.response;
-        const caller = await authorize(env.DB, config, editor);
-        if (!caller) {
-          // Say which account it was, so the person can ask an admin to add exactly that one.
-          return json(
-            { error: "not a user of the admin", email: editor.email },
-            { status: 403, ...noStore },
-          );
-        }
-        return handleAdmin(request, env, parts.slice(2), caller, config.owner);
+      const target = url.pathname.replace(/^\/v1\//, "");
+      try {
+        return await route(request, env, url, target);
+      } catch (err) {
+        // The details go to the log, not to the caller.
+        const message = err instanceof Error ? err.message : String(err);
+        console.error("request failed", request.method, url.pathname, message);
+        await writeLog(env.DB, {
+          level: "error",
+          actor: null,
+          method: request.method,
+          target,
+          status: 500,
+          message,
+        });
+        return error(500, "something went wrong on the server");
       }
-      return handlePublic(request, env, parts.slice(1));
     },
   };
+
+  async function route(request: Request, env: Env, url: URL, target: string): Promise<Response> {
+    let parts: string[];
+    try {
+      parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    } catch {
+      return error(400, "bad path");
+    }
+
+    if (url.pathname === "/health" && request.method === "GET") return new Response("ok");
+    if (parts[0] !== "v1") return error(404, "not found");
+
+    if (parts[1] === "admin") {
+      const config = parseConfig(env);
+      const editor = await authenticate(request, config, url, deps);
+      if ("response" in editor) return editor.response;
+      const caller = await authorize(env.DB, config, editor);
+      if (!caller) {
+        await writeLog(env.DB, {
+          level: "warn",
+          actor: editor.email,
+          method: request.method,
+          target,
+          status: 403,
+          message: "signed in, but not a user of the admin",
+        });
+        // Say which account it was, so the person can ask an admin to add exactly that one.
+        return json(
+          { error: "not a user of the admin", email: editor.email },
+          { status: 403, ...noStore },
+        );
+      }
+      const response = await handleAdmin(request, env, parts.slice(2), caller, config.owner);
+      await logAdminResult(env.DB, request, target, caller.email, response);
+      return response;
+    }
+    return handlePublic(request, env, parts.slice(1));
+  }
 }
