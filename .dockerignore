@@ -1,0 +1,10 @@
+# The image takes only package manifests; keep everything else, and every secret, out of it.
+**/node_modules
+**/dist
+**/.wrangler
+.git
+.claude
+**/.env
+**/.env.*
+**/.dev.vars
+**/.dev.vars.*

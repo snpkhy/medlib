@@ -99,6 +99,32 @@ BOT_TOKEN=<dev token> ADMIN_IDS=<ids> pnpm set-commands
 
 Same for production with `pnpm deploy:prod` and the production URL / token.
 
+### Docker (all apps at once)
+
+`compose.yaml` runs the content API, the admin and the study app on this machine, with a local
+D1 file and no Cloudflare account. Wrangler's usage metrics are off, and the ports listen on
+127.0.0.1 only.
+
+```sh
+docker compose up --build    # first start builds the image; later just `docker compose up`
+```
+
+| What      | Address                      |
+| --------- | ---------------------------- |
+| admin     | http://localhost:5174/admin/ |
+| study app | http://localhost:5173        |
+| API       | http://localhost:8788        |
+
+- The API container copies `apps/api/.dev.vars.example` to `.dev.vars` if there is none and
+  applies new migrations on every start. It copies the questions from `apps/miniapp/public/data`
+  only on the first start, so edits made in the admin survive a restart.
+- The source is mounted from the host, so code edits reload live. The dependencies are installed
+  in the image for Linux and kept in volumes. After a dependency change run
+  `docker compose down -v && docker compose up --build`.
+- Stop with `Ctrl+C` or `docker compose down`. The local database stays in
+  `apps/api/.wrangler/`; delete that folder to start from the shipped questions again.
+- The bot is not in compose: it needs a real Telegram token (see Local development).
+
 ### Local development
 
 ```sh
