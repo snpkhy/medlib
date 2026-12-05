@@ -2,7 +2,10 @@
  * Writes wrangler.<env>.json for a deploy or a remote migration, so that database IDs and
  * Access settings come from environment variables instead of git.
  *
- * Usage: node scripts/wrangler-config.mjs <dev|production>
+ * Usage: node scripts/wrangler-config.mjs <dev|production> [--assets]
+ *
+ * --assets adds the admin build (apps/admin/dist) as static assets; deploys pass it, migrations
+ * do not need it.
  *
  * Values are read from the environment (CI), then from .env.<env> next to package.json
  * (local; see .env.example). A real environment variable wins over the file.
@@ -19,9 +22,12 @@ const REQUIRED = ["CONTENT_DB_ID", "ACCESS_TEAM_DOMAIN", "ACCESS_AUD"];
 
 const root = path.join(import.meta.dirname, "..");
 const envName = process.argv[2];
+const withAssets = process.argv.includes("--assets");
 const target = ENVIRONMENTS[envName];
 if (!target) {
-  console.error(`Usage: node scripts/wrangler-config.mjs <${Object.keys(ENVIRONMENTS).join("|")}>`);
+  console.error(
+    `Usage: node scripts/wrangler-config.mjs <${Object.keys(ENVIRONMENTS).join("|")}> [--assets]`,
+  );
   process.exit(1);
 }
 
@@ -42,6 +48,9 @@ const config = {
   main: "src/index.ts",
   compatibility_date: "2026-11-01",
   compatibility_flags: ["nodejs_compat"],
+  // The admin app (apps/admin, built into dist/admin) is served at /admin/ from this Worker, so
+  // that one Access application covers the admin page and the /v1/admin API on the same host.
+  ...(withAssets ? { assets: { directory: "../admin/dist" } } : {}),
   vars: {
     ACCESS_TEAM_DOMAIN: value("ACCESS_TEAM_DOMAIN"),
     ACCESS_AUD: value("ACCESS_AUD"),

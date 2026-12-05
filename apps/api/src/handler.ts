@@ -1,6 +1,3 @@
-import { ACCESS_HEADER, type Editor, type LoadKeys, verifyAccessToken } from "./access";
-import * as content from "./content";
-import { type Env, parseConfig } from "./env";
 import {
   isId,
   isQuestionNumber,
@@ -9,7 +6,10 @@ import {
   parseQuestion,
   parseSubject,
   parseTopic,
-} from "./validate";
+} from "@medlib/shared";
+import { ACCESS_HEADER, type Editor, type LoadKeys, verifyAccessToken } from "./access";
+import * as content from "./content";
+import { type Env, parseConfig } from "./env";
 
 /** Public reads may be a minute stale; admin edits show up after that. */
 const PUBLIC_CACHE = "public, max-age=60";
@@ -72,7 +72,10 @@ const ok = (): Response => json({ ok: true }, { headers: { "cache-control": "no-
 const done = (found: boolean, what: string): Response =>
   found ? ok() : error(404, `${what} not found`);
 
-/** `/v1/admin/...`: PUT creates or updates, DELETE removes. Only for editors let in by Access. */
+/**
+ * `/v1/admin/...`: GET `me` names the editor, PUT creates or updates, DELETE removes. Only for
+ * editors let in by Access.
+ */
 async function handleAdmin(
   request: Request,
   env: Env,
@@ -80,6 +83,10 @@ async function handleAdmin(
   editor: Editor,
 ): Promise<Response> {
   const { method } = request;
+  if (parts[0] === "me" && parts.length === 1) {
+    if (method !== "GET") return error(405, "method not allowed");
+    return json({ email: editor.email }, { headers: { "cache-control": "no-store" } });
+  }
   if (method !== "PUT" && method !== "DELETE") return error(405, "method not allowed");
   const [resource, a = "", b = "", c = "", ...rest] = parts;
   const db = env.DB;
@@ -131,6 +138,30 @@ export interface Deps {
   now: () => number;
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** The editor behind an admin request, or the error response to send. */
+async function authenticate(
+  request: Request,
+  env: Env,
+  url: URL,
+  deps: Deps,
+): Promise<Editor | { response: Response }> {
+  const config = parseConfig(env);
+  if (!config.access) {
+    // Local development without Access: only on localhost, and only when the dev editor is set.
+    if (config.devEditor && LOCAL_HOSTS.has(url.hostname)) return { email: config.devEditor };
+    return { response: error(503, "admin is not configured") };
+  }
+  const editor = await verifyAccessToken(
+    request.headers.get(ACCESS_HEADER),
+    config.access,
+    deps.loadKeys,
+    deps.now(),
+  );
+  return editor ?? { response: error(401, "unauthorized") };
+}
+
 export function createHandler(deps: Deps): ExportedHandler<Env> {
   return {
     async fetch(request, env): Promise<Response> {
@@ -141,15 +172,8 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
       if (parts[0] !== "v1") return error(404, "not found");
 
       if (parts[1] === "admin") {
-        const config = parseConfig(env);
-        if (!config.access) return error(503, "admin is not configured");
-        const editor = await verifyAccessToken(
-          request.headers.get(ACCESS_HEADER),
-          config.access,
-          deps.loadKeys,
-          deps.now(),
-        );
-        if (!editor) return error(401, "unauthorized");
+        const editor = await authenticate(request, env, url, deps);
+        if ("response" in editor) return editor.response;
         return handleAdmin(request, env, parts.slice(2), editor);
       }
       return handlePublic(request, env, parts.slice(1));
