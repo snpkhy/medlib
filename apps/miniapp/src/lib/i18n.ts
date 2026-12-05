@@ -86,6 +86,17 @@ const uk = {
     random: (subject: string) => `${subject}: випадкові`,
     exam: "Пробний іспит",
   },
+  lesson: {
+    label: "Навчання",
+    intro: (n: string) =>
+      `Спочатку прочитай ${n} теми з правильними відповідями й поясненнями, потім пройди тест.`,
+    skip: "Одразу до тесту",
+    answer: "Правильна відповідь",
+    others: (n: number) => `Інші варіанти · ${n}`,
+    doneTitle: "Тепер перевір себе",
+    doneText: "Тест з цієї теми: відповідай сам, пояснення побачиш після кожної відповіді.",
+    start: "Почати тест",
+  },
   quiz: {
     question: (n: string) => `Питання ${n}`,
     showAll: "Показати всі пояснення",
@@ -312,6 +323,17 @@ const en: Dict = {
     mistakes: "Work on mistakes",
     random: (subject) => `${subject}: random`,
     exam: "Mock exam",
+  },
+  lesson: {
+    label: "Study",
+    intro: (n) =>
+      `First read the topic's ${n} with the right answers and explanations, then take the test.`,
+    skip: "Go straight to the test",
+    answer: "Right answer",
+    others: (n) => `Other options · ${n}`,
+    doneTitle: "Now test yourself",
+    doneText: "A test on this topic: answer on your own, the explanation comes after each answer.",
+    start: "Start the test",
   },
   quiz: {
     question: (n) => `Question ${n}`,

@@ -3,10 +3,11 @@ import { activeTab, TabBar } from "./components/TabBar";
 import { ErrorState, Loading } from "./components/ui";
 import { loadCatalog } from "./lib/data";
 import { resolveLang } from "./lib/i18n";
+import { parseLessonPath, topicEntry } from "./lib/lesson";
 import type { State } from "./lib/progress";
 import { up, useRoute } from "./lib/router";
 import { useAppState } from "./lib/store";
-import { onTgThemeChange, tgBackButton, tgSetColors } from "./lib/tg";
+import { inTelegram, onTgThemeChange, tgBackButton, tgSetColors } from "./lib/tg";
 import { BACKGROUND, resolveTheme } from "./lib/theme";
 import type { Catalog } from "./lib/types";
 import { useAsync } from "./lib/useAsync";
@@ -15,6 +16,7 @@ import { Calc } from "./screens/Calc";
 import { Home } from "./screens/Home";
 import { Krok } from "./screens/Krok";
 import { ExternalList, ExternalModel, Lab } from "./screens/Lab";
+import { Lesson } from "./screens/Lesson";
 import { Profile } from "./screens/Profile";
 import { Quiz } from "./screens/Quiz";
 import { Subject, Subjects } from "./screens/Subjects";
@@ -22,6 +24,8 @@ import { Subject, Subjects } from "./screens/Subjects";
 /** Parent screen for the native Telegram back button; null on tab roots. */
 export function parentOf(route: string): string | null {
   if (route === "/quiz") return "/";
+  const lesson = parseLessonPath(route);
+  if (lesson) return `/subjects/${lesson.subjectId}`;
   if (route.startsWith("/lab/ext/")) return "/lab/ext";
   const tab = activeTab(route);
   return tab !== "/" && route !== tab ? tab : null;
@@ -51,6 +55,16 @@ function useTheme(theme: State["theme"]): void {
 /** Screens that need the question catalog. */
 function withCatalog(route: string, catalog: Catalog, state: State): ReactNode {
   if (route === "/subjects") return <Subjects catalog={catalog} state={state} />;
+  const lesson = parseLessonPath(route);
+  if (lesson) {
+    const subject = catalog.subjects.find((s) => s.id === lesson.subjectId);
+    // The Mini App has tests only: a lesson link opens the subject's topics there.
+    return topicEntry(inTelegram) === "lesson" ? (
+      <Lesson subject={subject} topicId={lesson.topicId} state={state} />
+    ) : (
+      <Subject subject={subject} state={state} />
+    );
+  }
   if (route.startsWith("/subjects/")) {
     const id = route.slice("/subjects/".length);
     return <Subject subject={catalog.subjects.find((s) => s.id === id)} state={state} />;
