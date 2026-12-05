@@ -1,12 +1,15 @@
+import { contentSource, parseApiUrl } from "./source";
 import type { Catalog, ExternalGroup, ModelMeta, ModelPart, Question, TopicData } from "./types";
 
 const base = import.meta.env.BASE_URL;
+const content = contentSource(parseApiUrl(import.meta.env.VITE_CONTENT_API));
 const cache = new Map<string, Promise<unknown>>();
 
+/** `path` is relative to the app's base URL, or a full URL. */
 function getJson<T>(path: string): Promise<T> {
   let p = cache.get(path) as Promise<T> | undefined;
   if (!p) {
-    p = fetch(base + path).then((res) => {
+    p = fetch(/^https?:/.test(path) ? path : base + path).then((res) => {
       if (!res.ok) throw new Error(`Failed to load ${path}: ${res.status}`);
       return res.json() as Promise<T>;
     });
@@ -18,11 +21,11 @@ function getJson<T>(path: string): Promise<T> {
 }
 
 export function loadCatalog(): Promise<Catalog> {
-  return getJson<Catalog>("data/index.json");
+  return getJson<Catalog>(content.catalog);
 }
 
 export function loadTopic(subjectId: string, topicId: string): Promise<TopicData> {
-  return getJson<TopicData>(`data/${subjectId}/${topicId}.json`);
+  return getJson<TopicData>(content.topic(subjectId, topicId));
 }
 
 /** Loads the questions for the given ids, fetching each topic file once. */
