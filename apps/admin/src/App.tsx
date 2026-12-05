@@ -1,12 +1,14 @@
 import { type Catalog, canManageUsers } from "@medlib/shared";
+import { HeartPulse, LayoutGrid, LogOut, Menu, Monitor, Moon, Sun, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ErrorBox, Loading } from "./components";
 import { createApi } from "./lib/api";
 import { MeContext } from "./lib/me";
 import { hrefOf, useRoute } from "./lib/router";
 import { type Route, routePath } from "./lib/routes";
+import { initialOf } from "./lib/stats";
 import { t } from "./lib/texts";
-import { THEME_CHOICES } from "./lib/theme";
+import { THEME_CHOICES, type ThemeChoice } from "./lib/theme";
 import { useAsync } from "./lib/useAsync";
 import { useTheme } from "./lib/useTheme";
 import { ExamScreen } from "./screens/ExamScreen";
@@ -48,38 +50,105 @@ export function App() {
     if (me.data) void reload();
   }, [me.data, reload, path]);
 
+  // On a phone the menu is a drawer; it closes whenever the screen changes.
+  const [menuOpen, setMenuOpen] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `path` is the trigger, not an input
+  useEffect(() => setMenuOpen(false), [path]);
+
+  const onUsers = route.name === "users";
   return (
-    <div className="page">
-      <header className="top">
-        <a className="brand" href={hrefOf({ name: "home" })}>
-          {t.title}
-        </a>
-        <div className="top-right">
+    <div className="shell">
+      <header className="mobilebar">
+        <Brand />
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t.menu}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+        >
+          <Menu size={22} />
+        </button>
+      </header>
+      {menuOpen && (
+        <button
+          type="button"
+          className="scrim"
+          aria-label={t.closeMenu}
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+      <aside className={menuOpen ? "side side--open" : "side"}>
+        <div className="side-head">
+          <Brand />
+          <button
+            type="button"
+            className="icon-btn side-close"
+            aria-label={t.closeMenu}
+            onClick={() => setMenuOpen(false)}
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <nav className="nav">
+          <a
+            className={onUsers ? "nav-link" : "nav-link nav-link--active"}
+            href={hrefOf({ name: "home" })}
+            aria-current={onUsers ? undefined : "page"}
+          >
+            <LayoutGrid size={19} />
+            {t.content}
+          </a>
+          {me.data && canManageUsers(me.data.role) && (
+            <a
+              className={onUsers ? "nav-link nav-link--active" : "nav-link"}
+              href={hrefOf({ name: "users" })}
+              aria-current={onUsers ? "page" : undefined}
+            >
+              <Users size={19} />
+              {t.users}
+            </a>
+          )}
+        </nav>
+        <div className="side-foot">
           {me.data && (
-            <>
-              <span className="muted">
-                {me.data.email} <span className="badge">{t.roleNames[me.data.role]}</span>
+            <div className="me">
+              <span className="avatar" aria-hidden="true">
+                {initialOf(me.data.email)}
               </span>
-              {canManageUsers(me.data.role) && <a href={hrefOf({ name: "users" })}>{t.users}</a>}
-            </>
+              <span className="me-text">
+                <span className="me-email">{me.data.email}</span>
+                <span className="badge">{t.roleNames[me.data.role]}</span>
+              </span>
+            </div>
           )}
           {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a form */}
           <div className="theme" role="group" aria-label={t.theme}>
-            {THEME_CHOICES.map((choice) => (
-              <button
-                key={choice}
-                type="button"
-                aria-pressed={theme === choice}
-                onClick={() => setTheme(choice)}
-              >
-                {t.themeNames[choice]}
-              </button>
-            ))}
+            {THEME_CHOICES.map((choice) => {
+              const Icon = THEME_ICONS[choice];
+              return (
+                <button
+                  key={choice}
+                  type="button"
+                  aria-pressed={theme === choice}
+                  aria-label={t.themeNames[choice]}
+                  title={t.themeNames[choice]}
+                  onClick={() => setTheme(choice)}
+                >
+                  <Icon size={16} />
+                </button>
+              );
+            })}
           </div>
-          {!isLocal && <a href={SIGN_OUT}>{t.signOut}</a>}
+          {!isLocal && (
+            <a className="nav-link" href={SIGN_OUT}>
+              <LogOut size={19} />
+              {t.signOut}
+            </a>
+          )}
         </div>
-      </header>
-      <main>
+      </aside>
+      <main className="content">
         {me.error ? (
           <ErrorBox error={me.error} onRetry={me.reload} />
         ) : catalog.error && !catalog.data ? (
@@ -93,6 +162,22 @@ export function App() {
         ) : null}
       </main>
     </div>
+  );
+}
+
+const THEME_ICONS: Record<ThemeChoice, typeof Sun> = { system: Monitor, light: Sun, dark: Moon };
+
+function Brand() {
+  return (
+    <a className="brand" href={hrefOf({ name: "home" })}>
+      <span className="brand-tile" aria-hidden="true">
+        <HeartPulse size={20} />
+      </span>
+      <span className="brand-text">
+        {t.brand}
+        <small>{t.brandSub}</small>
+      </span>
+    </a>
   );
 }
 

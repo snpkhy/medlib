@@ -1,9 +1,10 @@
 import { type AdminUser, canManageUsers, ROLES, type Role } from "@medlib/shared";
 import { useState } from "react";
-import { Back, ErrorBox, Field, Loading, Section, useSubmit } from "../components";
+import { Back, ErrorBox, Field, Loading, PageHead, Section, useSubmit } from "../components";
 import type { Api } from "../lib/api";
 import { emptyUserForm, userBody } from "../lib/forms";
 import { useMe } from "../lib/me";
+import { initialOf } from "../lib/stats";
 import { t } from "../lib/texts";
 import { useAsync } from "../lib/useAsync";
 
@@ -74,9 +75,8 @@ export function UsersScreen({ api }: { api: Api }) {
 
   return (
     <>
-      <Back to={{ name: "home" }} />
-      <Section title={t.users}>
-        <p className="muted">{t.usersIntro}</p>
+      <PageHead title={t.users} sub={t.usersIntro} />
+      <Section title={t.whoHasAccess}>
         <p className="muted">{t.roleHelp}</p>
         {status.kind === "error" && <ErrorBox error={status.error} />}
         {list.error ? (
@@ -87,17 +87,23 @@ export function UsersScreen({ api }: { api: Api }) {
           <div>
             {owner && (
               <div className="users-row">
+                <span className="avatar" aria-hidden="true">
+                  {initialOf(owner)}
+                </span>
                 <span className="who">
                   {owner} <span className="badge">{t.owner}</span>
                   {owner === me.email && <small className="muted"> · {t.you}</small>}
                 </span>
-                <small className="muted">{t.ownerNote}</small>
+                <small className="muted owner-note">{t.ownerNote}</small>
               </div>
             )}
             {users.map((user) => {
               const self = user.email === me.email;
               return (
                 <div key={user.email} className="users-row">
+                  <span className="avatar" aria-hidden="true">
+                    {initialOf(user.email)}
+                  </span>
                   <span className="who">
                     {user.email}
                     {self && <small className="muted"> · {t.you}</small>}

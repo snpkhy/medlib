@@ -1,4 +1,5 @@
 import { canEdit } from "@medlib/shared";
+import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { errorText } from "./lib/errors";
 import { useMe } from "./lib/me";
@@ -9,7 +10,8 @@ import { t } from "./lib/texts";
 export function Back({ to, label = t.back }: { to: Route; label?: string }) {
   return (
     <a className="back" href={hrefOf(to)}>
-      ← {label}
+      <ArrowLeft size={16} aria-hidden="true" />
+      {label}
     </a>
   );
 }
@@ -24,7 +26,33 @@ export function NotFound({ back }: { back: Route }) {
 }
 
 export function Loading() {
-  return <p className="muted">{t.loading}</p>;
+  return (
+    <div className="loading" role="status">
+      <span className="spinner" aria-hidden="true" />
+      {t.loading}
+    </div>
+  );
+}
+
+/** Title of a screen, with a short line under it and an optional action on the right. */
+export function PageHead({
+  title,
+  sub,
+  action,
+}: {
+  title: string;
+  sub?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <header className="page-head">
+      <div>
+        <h1>{title}</h1>
+        {sub && <p className="muted">{sub}</p>}
+      </div>
+      {action}
+    </header>
+  );
 }
 
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
@@ -98,6 +126,8 @@ export interface ItemRow {
   to: Route;
   title: string;
   meta?: string;
+  /** A short number or code shown in a tile before the title, e.g. a topic number. */
+  lead?: string;
 }
 
 export function ItemList({ items }: { items: ItemRow[] }) {
@@ -107,8 +137,12 @@ export function ItemList({ items }: { items: ItemRow[] }) {
       {items.map((item) => (
         <li key={item.key}>
           <a href={hrefOf(item.to)}>
-            <span>{item.title}</span>
-            {item.meta && <small className="muted">{item.meta}</small>}
+            {item.lead !== undefined && <span className="lead">{item.lead}</span>}
+            <span className="item-text">
+              <span className="item-title">{item.title}</span>
+              {item.meta && <small className="muted">{item.meta}</small>}
+            </span>
+            <ChevronRight className="chev" size={18} aria-hidden="true" />
           </a>
         </li>
       ))}
@@ -120,7 +154,8 @@ export function AddLink({ to, label }: { to: Route; label: string }) {
   if (!canEdit(useMe().role)) return null;
   return (
     <a className="button small" href={hrefOf(to)}>
-      + {label}
+      <Plus size={16} aria-hidden="true" />
+      {label}
     </a>
   );
 }
