@@ -237,7 +237,7 @@ function LogDetails({ entry, view }: { entry: LogEntry; view: LogView }) {
       </div>
       <dl>
         {rows.map(([label, value]) => (
-          <div key={label}>
+          <div key={label} className={label === t.logDetailRows.request ? "wide" : undefined}>
             <dt>{label}</dt>
             <dd>{value}</dd>
           </div>

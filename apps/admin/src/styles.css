@@ -1259,13 +1259,11 @@ button:disabled {
 }
 
 .log-table .log-details-row td {
-  padding: 0 16px 16px;
+  padding: 2px 16px 16px;
+  text-align: left;
 }
 
 .log-details {
-  max-width: 760px;
-  margin: 0 auto;
-  text-align: center;
   padding: 14px 16px;
   border-radius: 14px;
   background: var(--field);
@@ -1275,22 +1273,22 @@ button:disabled {
 
 .log-details-head {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .log-details dl {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px 28px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px 16px;
   margin: 0;
 }
 
-.log-details dl > div {
-  max-width: 100%;
+.log-details dl > .wide {
+  grid-column: span 2;
 }
 
 .log-details dt {
@@ -1322,7 +1320,6 @@ button:disabled {
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  text-align: left;
 }
 
 .sr-only {
