@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from "react";
+import { Fragment, type ReactNode, useEffect } from "react";
 import { activeTab, TabBar } from "./components/TabBar";
 import { ErrorState, Loading } from "./components/ui";
 import { loadCatalog } from "./lib/data";
@@ -118,7 +118,8 @@ export function App() {
 
   return (
     <main className="app app--tabs">
-      {screen}
+      {/* A new key per route remounts the screen, so it plays its entrance animation. */}
+      <Fragment key={route}>{screen}</Fragment>
       <TabBar route={route} />
     </main>
   );

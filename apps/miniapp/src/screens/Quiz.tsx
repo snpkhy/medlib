@@ -1,5 +1,5 @@
 import { ArrowRight, Check, Timer, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, Loading, ProgressBar } from "../components/ui";
 import { loadQuestions } from "../lib/data";
 import { clock, duration, percent } from "../lib/format";
@@ -311,6 +311,7 @@ function Result({ session }: { session: Session }) {
           cy="60"
           r={r}
           className="ring-value"
+          style={{ "--ring-full": circumference } as CSSProperties}
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - score / 100)}
         />
