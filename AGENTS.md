@@ -63,6 +63,23 @@ Project skills live in `.claude/skills`. Read the one that fits before you start
 | `create-pr`      | opening a pull request                                   |
 | `pr-description` | writing or updating a pull request description           |
 
+Third-party skills, adapted for this repo (sources and licenses in
+`.claude/skills/THIRD_PARTY_NOTICES.md`). **This file and the repo's own skills above win over
+them** when they disagree.
+
+| Skill                        | Use it when                                               |
+| ---------------------------- | --------------------------------------------------------- |
+| `workers-best-practices`     | writing or reviewing Cloudflare Worker code               |
+| `wrangler`                   | running or fixing Wrangler commands and config            |
+| `workers-development`        | running and debugging a Worker locally                    |
+| `cloudflare-one`             | reaching an API behind Cloudflare Access                  |
+| `security-audit`             | a security question, focused review or full audit         |
+| `sharp-edges`                | judging whether an API or config is easy to misuse        |
+| `differential-review`        | a security review of a diff or pull request               |
+| `review-diff`                | reviewing a branch against repo standards and the spec    |
+| `typescript-advanced-types`  | generics, conditional or mapped types beyond simple types |
+| `modern-javascript-patterns` | modern JS idioms (async, iterators, functional patterns)  |
+
 ## Secrets
 
 - Bot tokens live in `apps/bot/.dev.vars` (ignored by git) and in Cloudflare secrets. Never print
