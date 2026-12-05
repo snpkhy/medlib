@@ -10,6 +10,9 @@ main = "src/index.ts"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 
+[observability]
+enabled = true
+
 [dev]
 port = 8788 # the bot uses 8787
 

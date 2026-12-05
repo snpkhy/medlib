@@ -42,6 +42,80 @@ describe("logs", () => {
     });
   });
 
+  it("says whether a save created or changed something, and what changed", async () => {
+    const put = (body: unknown) =>
+      call(key, "/v1/admin/subjects/l3", {
+        method: "PUT",
+        token: ownerToken,
+        body: JSON.stringify(body),
+      });
+    expect((await put({ name: { uk: "Латина" } })).status).toBe(200);
+    expect((await put({ name: { uk: "Латинська мова" } })).status).toBe(200);
+    expect((await put({ name: { uk: "Латинська мова" } })).status).toBe(200);
+    expect(
+      (await call(key, "/v1/admin/subjects/l3", { method: "DELETE", token: ownerToken })).status,
+    ).toBe(200);
+
+    const [deleted, same, changed, created] = (await readLogs()).entries;
+    expect(created).toMatchObject({ action: "created", changes: null });
+    expect(changed).toMatchObject({
+      action: "updated",
+      changes: [{ field: "nameUk", from: "Латина", to: "Латинська мова" }],
+    });
+    expect(same).toMatchObject({ action: "updated", changes: [] });
+    expect(deleted).toMatchObject({ action: "deleted", method: "DELETE" });
+    expect(created?.requestId).toEqual(expect.any(String));
+    expect(created?.durationMs).toEqual(expect.any(Number));
+  });
+
+  it("names a long field without copying its text", async () => {
+    await call(key, "/v1/admin/subjects/l4", {
+      method: "PUT",
+      token: ownerToken,
+      body: JSON.stringify({ name: { uk: "Предмет" } }),
+    });
+    await call(key, "/v1/admin/topics/l4/t1", {
+      method: "PUT",
+      token: ownerToken,
+      body: JSON.stringify({ num: "1", title: { uk: "Тема" } }),
+    });
+    const question = (q: string, a: number) =>
+      call(key, "/v1/admin/questions/l4/t1/1", {
+        method: "PUT",
+        token: ownerToken,
+        body: JSON.stringify({ q, o: ["A", "B", "C"], e: ["", "", ""], a }),
+      });
+    expect((await question("Питання?", 0)).status).toBe(200);
+    expect((await question("Інше питання?", 2)).status).toBe(200);
+    const [entry] = (await readLogs()).entries;
+    expect(entry?.changes).toEqual([{ field: "q" }, { field: "answer", from: "0", to: "2" }]);
+  });
+
+  it("logs a role change with both roles", async () => {
+    const put = (role: string) =>
+      call(key, "/v1/admin/users/new%40example.com", {
+        method: "PUT",
+        token: ownerToken,
+        body: JSON.stringify({ role }),
+      });
+    expect((await put("viewer")).status).toBe(200);
+    expect((await put("editor")).status).toBe(200);
+    const [changed, created] = (await readLogs()).entries;
+    expect(created).toMatchObject({ action: "created" });
+    expect(changed?.changes).toEqual([{ field: "role", from: "viewer", to: "editor" }]);
+  });
+
+  it("names the request in every answer and in its log entry", async () => {
+    const res = await call(key, "/v1/admin/subjects/l5", {
+      method: "PUT",
+      token: ownerToken,
+      body: JSON.stringify({ name: { uk: "Предмет" } }),
+    });
+    const id = res.headers.get("x-request-id");
+    expect(id).toBeTruthy();
+    expect((await readLogs()).entries[0]?.requestId).toBe(id);
+  });
+
   it("records a refused change with the reason", async () => {
     const res = await call(key, "/v1/admin/subjects/l2", {
       method: "PUT",
@@ -82,9 +156,17 @@ describe("logs", () => {
       {} as ExecutionContext,
     );
     expect(res.status).toBe(500);
-    expect(await res.text()).not.toContain("D1 is down");
+    const body = (await res.json()) as { error: string; requestId: string };
+    expect(JSON.stringify(body)).not.toContain("D1 is down");
+    expect(body.requestId).toBe(res.headers.get("x-request-id"));
     const [entry] = (await readLogs("?level=error")).entries;
-    expect(entry).toMatchObject({ level: "error", target: "catalog", message: "D1 is down" });
+    expect(entry).toMatchObject({
+      level: "error",
+      target: "catalog",
+      message: "D1 is down",
+      requestId: body.requestId,
+    });
+    expect(entry?.details).toContain("D1 is down");
   });
 
   it("filters by level and pages from newest to oldest", async () => {
