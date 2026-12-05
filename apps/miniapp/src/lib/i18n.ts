@@ -9,6 +9,7 @@ const enN = (n: number, one: string, many: string) =>
   `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 const uk = {
+  appName: "MedLib",
   tabs: {
     home: "Головна",
     subjects: "Предмети",
@@ -252,6 +253,7 @@ const uk = {
 export type Dict = typeof uk;
 
 const en: Dict = {
+  appName: "MedLib",
   tabs: { home: "Home", subjects: "Subjects", krok: "STEP", lab: "Lab", profile: "Profile" },
   n: {
     questions: (n) => enN(n, "question", "questions"),
