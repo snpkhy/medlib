@@ -218,10 +218,13 @@ async function handleUsers(
   return saved(note, old, after.user(input.value.role));
 }
 
-/** `/v1/admin/logs?level=<info|warn|error>&before=<id>`: for admins and editors. */
+/**
+ * `/v1/admin/logs?level=<info|warn|error>&before=<id>`: admins only, since entries name every
+ * person and carry technical details of failures.
+ */
 async function handleLogs(request: Request, env: Env, caller: Caller): Promise<Response> {
   if (request.method !== "GET") return error(405, "method not allowed");
-  if (!canEdit(caller.role)) return error(403, "your role cannot read the logs");
+  if (!canManageUsers(caller.role)) return error(403, "only admins read the logs");
   const query = new URL(request.url).searchParams;
   const level = query.get("level");
   if (level !== null && !isLogLevel(level)) return error(400, "unknown log level");

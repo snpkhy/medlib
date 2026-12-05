@@ -1,4 +1,4 @@
-import { type Catalog, canEdit, canManageUsers } from "@medlib/shared";
+import { type Catalog, canManageUsers } from "@medlib/shared";
 import {
   HeartPulse,
   LayoutGrid,
@@ -125,7 +125,7 @@ export function App() {
               {t.users}
             </a>
           )}
-          {me.data && canEdit(me.data.role) && (
+          {me.data && canManageUsers(me.data.role) && (
             <a
               className={navLink("logs")}
               href={hrefOf({ name: "logs" })}

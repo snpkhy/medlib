@@ -201,8 +201,13 @@ describe("logs", () => {
     await env.DB.prepare(
       "INSERT INTO users (email, role, added_by) VALUES ('look@example.com', 'viewer', 't')",
     ).run();
+    await env.DB.prepare(
+      "INSERT INTO users (email, role, added_by) VALUES ('edit@example.com', 'editor', 't')",
+    ).run();
     const viewer = await tokenFor("look@example.com");
     expect((await call(key, "/v1/admin/logs", { token: viewer })).status).toBe(403);
+    const editor = await tokenFor("edit@example.com");
+    expect((await call(key, "/v1/admin/logs", { token: editor })).status).toBe(403);
     expect((await call(key, "/v1/admin/logs")).status).toBe(401);
   });
 

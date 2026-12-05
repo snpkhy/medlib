@@ -1,4 +1,4 @@
-import { type Catalog, canEdit, type LogEntry } from "@medlib/shared";
+import { type Catalog, canManageUsers, type LogEntry } from "@medlib/shared";
 import {
   AlertTriangle,
   Check,
@@ -67,7 +67,7 @@ export function LogsScreen({ api, catalog }: { api: Api; catalog: Catalog }) {
     }
   }
 
-  if (!canEdit(me.role)) return <p className="muted">{t.forbidden}</p>;
+  if (!canManageUsers(me.role)) return <p className="muted">{t.forbidden}</p>;
 
   return (
     <>
