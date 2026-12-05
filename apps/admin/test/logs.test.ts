@@ -1,6 +1,6 @@
 import type { Catalog, LogEntry } from "@medlib/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { describeLog, timeAgo } from "../src/lib/logs";
+import { dateAndTime, describeLog } from "../src/lib/logs";
 import { setLang } from "../src/lib/texts";
 
 const catalog = {
@@ -31,9 +31,10 @@ function entry(overrides: Partial<LogEntry>): LogEntry {
 afterEach(() => setLang("uk"));
 
 describe("describeLog", () => {
-  it("names a saved question by its topic and links to it", () => {
+  it("splits a saved question into what happened and where, and links to it", () => {
     expect(describeLog(entry({}), catalog)).toEqual({
-      title: "Збережено питання 1.1 у темі «Кістки»",
+      what: "Збережено",
+      where: "Питання 1.1 у темі «Кістки»",
       detail: null,
       open: { name: "question", subjectId: "anatomy", topicId: "topic1", n: "1.1" },
     });
@@ -41,7 +42,8 @@ describe("describeLog", () => {
 
   it("does not link to something that was deleted", () => {
     const view = describeLog(entry({ method: "DELETE", target: "admin/subjects/latin" }), catalog);
-    expect(view.title).toBe("Видалено предмет «latin»");
+    expect(view.what).toBe("Видалено");
+    expect(view.where).toBe("Предмет «latin»");
     expect(view.open).toBeNull();
   });
 
@@ -50,7 +52,8 @@ describe("describeLog", () => {
       entry({ level: "warn", status: 403, message: "your role cannot change content" }),
       catalog,
     );
-    expect(forbidden.title).toBe("Не вдалося зберегти питання 1.1 у темі «Кістки»");
+    expect(forbidden.what).toBe("Не вдалося зберегти");
+    expect(forbidden.where).toBe("Питання 1.1 у темі «Кістки»");
     expect(forbidden.detail).toBe("Роль цієї людини не дозволяє таку дію.");
     const invalid = describeLog(
       entry({ level: "warn", status: 400, message: "body must be valid JSON" }),
@@ -65,9 +68,11 @@ describe("describeLog", () => {
   });
 
   it("describes access changes, strangers and server failures", () => {
-    expect(describeLog(entry({ target: "admin/users/a%40b.com" }), catalog).title).toBe(
-      "Надано або змінено доступ: a@b.com",
-    );
+    const access = describeLog(entry({ target: "admin/users/a%40b.com" }), catalog);
+    expect([access.what, access.where]).toEqual([
+      "Надано або змінено доступ",
+      "Користувач a@b.com",
+    ]);
     const stranger = describeLog(
       entry({
         level: "warn",
@@ -79,7 +84,10 @@ describe("describeLog", () => {
       }),
       catalog,
     );
-    expect(stranger.title).toBe("Спроба увійти без доступу: x@gmail.com");
+    expect([stranger.what, stranger.where]).toEqual([
+      "Спроба увійти без доступу",
+      "Вхід в адмінку",
+    ]);
     const failure = describeLog(
       entry({
         level: "error",
@@ -91,29 +99,33 @@ describe("describeLog", () => {
       }),
       catalog,
     );
-    expect(failure.title).toBe("Збій на сервері: список предметів");
+    expect([failure.what, failure.where]).toEqual(["Збій на сервері", "Список предметів"]);
     expect(failure.detail).toContain("D1 is down");
   });
 
   it("speaks English and uses English names when there are any", () => {
     setLang("en");
-    expect(describeLog(entry({ target: "admin/subjects/anatomy" }), catalog).title).toBe(
-      "Saved subject “Anatomy”",
-    );
-    expect(describeLog(entry({}), catalog).title).toBe("Saved question 1.1 in the topic “Кістки”");
+    const subject = describeLog(entry({ target: "admin/subjects/anatomy" }), catalog);
+    expect([subject.what, subject.where]).toEqual(["Saved", "Subject “Anatomy”"]);
+    expect(describeLog(entry({}), catalog).where).toBe("Question 1.1 in the topic “Кістки”");
   });
 });
 
-describe("timeAgo", () => {
-  const now = new Date("2026-12-06T12:00:00Z");
-  it("is relative for the last day", () => {
-    expect(timeAgo("2026-12-06 11:59:40", now)).toBe("щойно");
-    expect(timeAgo("2026-12-06 11:55:00", now)).toBe("5 хв тому");
-    expect(timeAgo("2026-12-06 09:00:00", now)).toBe("3 год тому");
+describe("dateAndTime", () => {
+  it("gives the full date and the time", () => {
+    expect(dateAndTime("2026-12-06 09:05:00", "UTC")).toEqual({
+      date: "06.12.2026",
+      time: "09:05",
+      iso: "2026-12-06T09:05:00Z",
+    });
+    setLang("en");
+    expect(dateAndTime("2026-12-06 21:40:00", "UTC")).toMatchObject({
+      date: "06/12/2026",
+      time: "21:40",
+    });
   });
 
-  it("shows a date for older entries and keeps text it cannot read", () => {
-    expect(timeAgo("2026-12-01 09:00:00", now)).toMatch(/1/);
-    expect(timeAgo("yesterday", now)).toBe("yesterday");
+  it("returns null for text it cannot read", () => {
+    expect(dateAndTime("yesterday")).toBeNull();
   });
 });

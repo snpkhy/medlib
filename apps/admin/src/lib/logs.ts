@@ -4,7 +4,10 @@ import type { Route } from "./routes";
 import { nameOf, t } from "./texts";
 
 export interface LogView {
-  title: string;
+  /** What happened: "Збережено", "Не вдалося зберегти", "Збій на сервері"… */
+  what: string;
+  /** What it happened to, named the way the admin names it. */
+  where: string;
   /** Why it was refused or what failed, when known. */
   detail: string | null;
   /** The screen of the thing the entry is about, when it still exists. */
@@ -29,7 +32,6 @@ function thingOf(target: string, catalog: Catalog): Thing | null {
   const [kind, a = "", b = "", c = ""] = admin ? parts.slice(1) : parts;
   const subject = catalog.subjects.find((s) => s.id === a);
   const topic = subject?.topics.find((x) => x.id === b);
-  const topicName = topic ? t.logTopic(nameOf(topic.title)) : t.logTopic(b);
   switch (kind) {
     case "subjects":
       return {
@@ -38,7 +40,10 @@ function thingOf(target: string, catalog: Catalog): Thing | null {
       };
     case "topics":
       if (!admin) return { name: t.logTopicQuestions(topic ? nameOf(topic.title) : b), open: null };
-      return { name: topicName, open: topic ? { name: "topic", subjectId: a, topicId: b } : null };
+      return {
+        name: t.logTopic(topic ? nameOf(topic.title) : b),
+        open: topic ? { name: "topic", subjectId: a, topicId: b } : null,
+      };
     case "questions":
       return {
         name: t.logQuestion(c, topic ? nameOf(topic.title) : b),
@@ -52,7 +57,7 @@ function thingOf(target: string, catalog: Catalog): Thing | null {
       };
     }
     case "users":
-      return { name: a, open: null };
+      return { name: t.logUser(a), open: null };
     case "catalog":
       return { name: t.logCatalog, open: null };
     default:
@@ -80,39 +85,42 @@ export function describeLog(entry: LogEntry, catalog: Catalog): LogView {
   const isUsers = /^admin\/users(\/|$)/.test(entry.target);
   const thing = thingOf(entry.target, catalog);
   const open = thing?.open ?? null;
-  const name = thing?.name ?? entry.target;
+  const where = thing?.name ?? entry.target;
   const remove = entry.method === "DELETE";
 
   if (entry.status === 403 && entry.message?.startsWith("signed in, but not a user")) {
-    return { title: t.logStranger(entry.actor ?? "?"), detail: t.logStrangerDetail, open: null };
+    return { what: t.logStranger, where: t.logSignIn, detail: t.logStrangerDetail, open: null };
   }
   if (entry.level === "info") {
-    if (isUsers)
-      return { title: remove ? t.logUserRemoved(name) : t.logUserSaved(name), detail: null, open };
-    return { title: remove ? t.logRemoved(name) : t.logSaved(name), detail: null, open };
-  }
-  const change = entry.method === "PUT" || remove;
-  const title =
-    entry.level === "error"
-      ? t.logFailed(change ? name : entry.target === "catalog" ? t.logCatalog : name)
+    const what = isUsers
+      ? remove
+        ? t.logUserRemoved
+        : t.logUserSaved
       : remove
-        ? t.logNotRemoved(name)
-        : t.logNotSaved(name);
-  return { title, detail: reasonText(entry), open };
+        ? t.logRemoved
+        : t.logSaved;
+    return { what, where, detail: null, open };
+  }
+  const what = entry.level === "error" ? t.logFailed : remove ? t.logNotRemoved : t.logNotSaved;
+  return { what, where, detail: reasonText(entry), open };
 }
 
-/** "щойно", "5 хв тому", "3 год тому", or a date and time for older entries. */
-export function timeAgo(at: string, now: Date): string {
-  const time = new Date(`${at.replace(" ", "T")}Z`);
-  if (Number.isNaN(time.getTime())) return at;
-  const minutes = Math.floor((now.getTime() - time.getTime()) / 60_000);
-  if (minutes < 1) return t.justNow;
-  if (minutes < 60) return t.minutesAgo(minutes);
-  if (minutes < 24 * 60) return t.hoursAgo(Math.floor(minutes / 60));
-  return time.toLocaleString(t.locale, {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+/** The date and the time of an entry in the admin's language, or null for text it cannot read. */
+export function dateAndTime(
+  at: string,
+  timeZone?: string,
+): { date: string; time: string; iso: string } | null {
+  const iso = `${at.replace(" ", "T")}Z`;
+  const time = new Date(iso);
+  if (Number.isNaN(time.getTime())) return null;
+  return {
+    date: time.toLocaleDateString(t.locale, {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      timeZone,
+    }),
+    time: time.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit", timeZone }),
+    iso,
+  };
 }
