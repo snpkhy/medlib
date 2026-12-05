@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>MedLib Admin</title>
+  <defs>
+    <linearGradient id="heart" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ef4359"/>
+      <stop offset="0.5" stop-color="#d6336c"/>
+      <stop offset="1" stop-color="#8a3fd1"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.1" r="0.8">
+      <stop offset="0" stop-color="#ec4f5c" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ec4f5c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="#1d1016"/>
+  <rect width="512" height="512" rx="116" fill="url(#glow)"/>
+  <rect x="10" y="10" width="492" height="492" rx="106" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="4"/>
+  <path d="M256 404C256 404 104 316 104 204C104 150 146 112 194 112C224 112 244 128 256 146C268 128 288 112 318 112C366 112 408 150 408 204C408 316 256 404 256 404Z" fill="url(#heart)"/>
+  <polyline points="128,252 196,252 222,204 256,304 288,226 306,252 384,252" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

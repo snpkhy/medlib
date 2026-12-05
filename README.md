@@ -232,8 +232,13 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
 | `PUT`/`DELETE /v1/admin/topics/<s>/<t>`        | editors  | a topic of a subject                       |
 | `PUT`/`DELETE /v1/admin/questions/<s>/<t>/<n>` | editors  | a question: `{q, o, e, a, en?, position?}` |
 | `PUT`/`DELETE /v1/admin/exams/<id>`            | editors  | a mock exam: `{name, subjects, position?}` |
+| `GET /v1/admin/logs?level=&before=`            | editors  | `{entries, next}`, newest first, 50 a page |
 
 - Public reads are cached for a minute and allow any origin.
+- **Logs.** The `logs` table keeps 30 days of: every change in the admin (who, what), every refused
+  change with the reason, signed-in accounts that are not users, and server failures (500) on any
+  route. Reads are not logged. A failure answers with a plain message; the details go only to the
+  log and `console.error`. The admin shows them under `Логи`.
 - **Sign-in.** Admin routes accept only requests that came through **Cloudflare Access**: the
   Worker checks the `Cf-Access-Jwt-Assertion` token against the team's keys and the application's
   AUD tag. Set Access up with Google as the only login method, so editors sign in with their
@@ -270,9 +275,9 @@ empty (deploys never include it), and `OWNER_EMAIL`. With both the same you are 
 ### Admin (`apps/admin`)
 
 A small React app for editors: subjects, topics, questions with their options and explanations
-(Ukrainian, with an optional English version), mock exams, and, for admins, users and roles. It
-has a light and a dark theme (or follows the system) and a sign-out link. Its texts are in
-Ukrainian only.
+(Ukrainian, with an optional English version), mock exams, logs, and, for admins, users and roles.
+It has a side menu (a drawer on phones), a light and a dark theme (or follows the system), a
+sign-out link, and Ukrainian and English texts (`src/lib/texts.ts`; every text needs both).
 
 ```sh
 pnpm dev:api     # the API on :8788, with apps/api/.dev.vars as above

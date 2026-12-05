@@ -3,10 +3,10 @@ import { BookOpen, ChevronRight, GraduationCap, Layers, ListChecks } from "lucid
 import { AddLink, ItemList, PageHead, Section } from "../components";
 import { hrefOf } from "../lib/router";
 import { catalogStats } from "../lib/stats";
-import { t } from "../lib/texts";
+import { nameOf, t } from "../lib/texts";
 
 export function Home({ catalog }: { catalog: Catalog }) {
-  const names = new Map(catalog.subjects.map((s) => [s.id, s.name.uk]));
+  const names = new Map(catalog.subjects.map((s) => [s.id, nameOf(s.name)]));
   const stats = catalogStats(catalog);
   const tiles = [
     { label: t.subjects, value: stats.subjects, Icon: BookOpen },
@@ -24,7 +24,7 @@ export function Home({ catalog }: { catalog: Catalog }) {
               <Icon size={20} />
             </span>
             <span>
-              <strong>{value.toLocaleString("uk-UA")}</strong>
+              <strong>{value.toLocaleString(t.locale)}</strong>
               <small>{label}</small>
             </span>
           </div>
@@ -47,11 +47,10 @@ export function Home({ catalog }: { catalog: Catalog }) {
                       <BookOpen size={20} />
                     </span>
                     <span className="item-text">
-                      <span className="item-title">{s.name.uk}</span>
+                      <span className="item-title">{nameOf(s.name)}</span>
                       <small className="muted">
                         {t.topicCount(s.topics.length)} · {t.questionCount(questions)}
                       </small>
-                      <code>{s.id}</code>
                     </span>
                     <ChevronRight className="chev" size={18} aria-hidden="true" />
                   </a>
@@ -69,7 +68,7 @@ export function Home({ catalog }: { catalog: Catalog }) {
           items={catalog.exams.map((e) => ({
             key: e.id,
             to: { name: "exam", examId: e.id },
-            title: e.name.uk,
+            title: nameOf(e.name),
             meta: e.subjects.map((id) => names.get(id) ?? id).join(", "),
           }))}
         />

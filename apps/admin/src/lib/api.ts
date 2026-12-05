@@ -1,5 +1,5 @@
 /** Client for the content API. Admin calls ride on the Cloudflare Access cookie of this host. */
-import type { AdminUser, Catalog, Me, Role, TopicData } from "@medlib/shared";
+import type { AdminUser, Catalog, LogLevel, LogPage, Me, Role, TopicData } from "@medlib/shared";
 
 export type Target =
   | { kind: "subjects"; subjectId: string }
@@ -50,6 +50,15 @@ export interface Api {
   users(): Promise<UserList>;
   saveUser(email: string, role: Role): Promise<void>;
   removeUser(email: string): Promise<void>;
+  logs(level: LogLevel | null, before: number | null): Promise<LogPage>;
+}
+
+export function logsPath(level: LogLevel | null, before: number | null): string {
+  const query = new URLSearchParams();
+  if (level) query.set("level", level);
+  if (before !== null) query.set("before", String(before));
+  const text = query.toString();
+  return text ? `/v1/admin/logs?${text}` : "/v1/admin/logs";
 }
 
 export function userPath(email: string): string {
@@ -112,5 +121,6 @@ export function createApi(fetchFn: typeof fetch = (...args) => fetch(...args)): 
     async removeUser(email) {
       await request(userPath(email), { method: "DELETE" });
     },
+    logs: (level, before) => request(logsPath(level, before)),
   };
 }

@@ -1,0 +1,16 @@
+{
+  "name": "MedLib",
+  "short_name": "MedLib",
+  "description": "Тести, пробні КРОК, 3D-атлас і калькулятори для студентів-медиків.",
+  "lang": "uk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f3f7",
+  "theme_color": "#e03a4f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

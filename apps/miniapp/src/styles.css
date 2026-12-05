@@ -1217,3 +1217,289 @@ button.row:not(:disabled):active {
     filter: brightness(1.06);
   }
 }
+
+/* ---------- motion ---------- */
+
+/* Screens and their blocks rise in one after another, so the app feels alive. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+/* The hero's colours drift slowly, like a calm pulse. */
+@keyframes drift {
+  0%,
+  100% {
+    background-position:
+      0% 0%,
+      0% 0%,
+      0% 50%;
+  }
+  50% {
+    background-position:
+      0% 0%,
+      0% 0%,
+      100% 50%;
+  }
+}
+
+@keyframes heartbeat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  10%,
+  30% {
+    transform: scale(1.12);
+  }
+  20% {
+    transform: scale(0.96);
+  }
+}
+
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-full);
+  }
+}
+
+:where(.app) > :where(:not(.tabbar)),
+:where(.column) > * {
+  animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.app > *:nth-child(2),
+.column > *:nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.app > *:nth-child(3),
+.column > *:nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.app > *:nth-child(4),
+.column > *:nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+.app > *:nth-child(n + 5),
+.column > *:nth-child(n + 5) {
+  animation-delay: 0.2s;
+}
+
+.columns > .column:nth-child(2) > * {
+  animation-delay: 0.12s;
+}
+
+.stack > *,
+.grid > *,
+.options > * {
+  animation: rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.stack > *:nth-child(2),
+.grid > *:nth-child(2),
+.options > *:nth-child(2) {
+  animation-delay: 0.04s;
+}
+
+.stack > *:nth-child(3),
+.grid > *:nth-child(3),
+.options > *:nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+.stack > *:nth-child(4),
+.grid > *:nth-child(4),
+.options > *:nth-child(4) {
+  animation-delay: 0.12s;
+}
+
+.stack > *:nth-child(n + 5),
+.grid > *:nth-child(n + 5),
+.options > *:nth-child(n + 5) {
+  animation-delay: 0.16s;
+}
+
+.hero {
+  background-size:
+    100% 100%,
+    100% 100%,
+    200% 200%;
+  animation:
+    rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both,
+    drift 14s ease-in-out 0.5s infinite;
+}
+
+.tabbar-brand .icon-tile svg {
+  animation: heartbeat 2.4s ease-in-out infinite;
+}
+
+.opt--ok {
+  animation: pop 0.35s ease;
+}
+
+.opt--bad {
+  animation: shake 0.4s ease;
+}
+
+.ring-value {
+  animation: ring-draw 1s cubic-bezier(0.3, 0.7, 0.2, 1) 0.15s both;
+}
+
+.tab {
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.tab svg {
+  transition: transform 0.2s ease;
+}
+
+.tab--active svg {
+  transform: translateY(-1px) scale(1.08);
+}
+
+.row-icon,
+.icon-tile {
+  transition: transform 0.2s ease;
+}
+
+button.row:not(:disabled):hover .row-icon,
+.card--link:hover .row-icon,
+.model-card:hover .row-icon {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    animation-delay: 0s;
+    transition-duration: 0.01ms;
+  }
+}
+
+/* ---------- button motion ---------- */
+
+/* Buttons sink when pressed everywhere, and on a computer they also lift and shine. */
+.btn,
+.chip-btn,
+.icon-tile--button,
+.segmented button,
+.tab,
+.opt {
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.2s ease,
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.15s ease;
+}
+
+.btn:not(:disabled):active,
+.chip-btn:active,
+.icon-tile--button:active,
+.tab:active,
+.segmented button:active {
+  transform: scale(0.95);
+  transition-duration: 0.06s;
+}
+
+.opt:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.btn--primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn--primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.4) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+
+.btn svg {
+  transition: transform 0.25s ease;
+}
+
+@media (hover: hover) {
+  .btn:not(:disabled):hover,
+  .chip-btn:hover,
+  .icon-tile--button:hover {
+    transform: translateY(-2px);
+  }
+
+  .btn--primary:not(:disabled):hover {
+    box-shadow: 0 16px 30px -10px color-mix(in srgb, var(--primary) 75%, transparent);
+  }
+
+  .btn--soft:hover,
+  .chip-btn:hover,
+  .icon-tile--button:hover {
+    box-shadow: var(--shadow);
+  }
+
+  .btn--primary:not(:disabled):hover::after {
+    transform: translateX(120%);
+    transition: transform 0.65s ease;
+  }
+
+  .btn:hover svg {
+    transform: translateX(3px);
+  }
+
+  .opt:not(:disabled):hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
+  }
+
+  .chip-btn:hover svg,
+  .icon-tile--button:hover svg {
+    transform: rotate(-10deg) scale(1.08);
+    transition: transform 0.25s ease;
+  }
+}

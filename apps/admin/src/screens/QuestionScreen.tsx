@@ -10,7 +10,7 @@ import {
   removeOption,
 } from "../lib/forms";
 import { navigate } from "../lib/router";
-import { t } from "../lib/texts";
+import { nameOf, t } from "../lib/texts";
 import { useAsync } from "../lib/useAsync";
 import type { ScreenProps } from "./types";
 
@@ -45,7 +45,7 @@ export function QuestionScreen({ api, catalog, reload, subjectId, topicId, n }: 
   if (data.error) {
     return (
       <>
-        <Back to={back} label={topic.title.uk} />
+        <Back to={back} label={nameOf(topic.title)} />
         <ErrorBox error={data.error} onRetry={data.reload} />
       </>
     );
@@ -108,14 +108,14 @@ function Editor({ api, reload, subjectId, topic, question }: EditorProps) {
 
   return (
     <>
-      <Back to={back} label={topic.title.uk} />
+      <Back to={back} label={nameOf(topic.title)} />
       <form className="card" onSubmit={save}>
         <h1>{isNew ? t.newQuestion : `${t.question} ${question.n}`}</h1>
         <Field
           label={t.qNumber}
           value={form.n}
           disabled={!isNew}
-          hint={isNew ? undefined : t.idFixed}
+          hint={isNew ? t.idHint : t.idFixed}
           required
           onChange={(value) => setForm({ ...form, n: value })}
         />

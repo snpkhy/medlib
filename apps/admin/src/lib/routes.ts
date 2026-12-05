@@ -11,7 +11,9 @@ export type Route =
   | { name: "question"; subjectId: string; topicId: string; n: string | null }
   | { name: "exam"; examId: string | null }
   /** Admins only. */
-  | { name: "users" };
+  | { name: "users" }
+  /** Admins and editors. */
+  | { name: "logs" };
 
 const HOME: Route = { name: "home" };
 
@@ -30,6 +32,7 @@ export function parseRoute(path: string): Route {
   if (rest.length > 0) return HOME;
 
   if (head === "users" && parts.length === 1) return { name: "users" };
+  if (head === "logs" && parts.length === 1) return { name: "logs" };
   if (head === "exams" && parts.length === 2) {
     const examId = segment(a, isId);
     return examId === undefined ? HOME : { name: "exam", examId };
@@ -66,6 +69,8 @@ export function routePath(route: Route): string {
       return `/exams/${part(route.examId)}`;
     case "users":
       return "/users";
+    case "logs":
+      return "/logs";
   }
 }
 
@@ -76,6 +81,7 @@ export function parentRoute(route: Route): Route {
     case "subject":
     case "exam":
     case "users":
+    case "logs":
       return HOME;
     case "topic":
       return { name: "subject", subjectId: route.subjectId };

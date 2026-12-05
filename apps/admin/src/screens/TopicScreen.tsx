@@ -14,7 +14,7 @@ import {
 } from "../components";
 import { topicBody, topicForm } from "../lib/forms";
 import { navigate } from "../lib/router";
-import { t } from "../lib/texts";
+import { nameOf, t } from "../lib/texts";
 import { useAsync } from "../lib/useAsync";
 import type { ScreenProps } from "./types";
 
@@ -31,7 +31,7 @@ export function TopicScreen({ api, catalog, reload, subjectId, topicId }: Props)
   }
   return (
     <>
-      <Back to={{ name: "subject", subjectId }} label={subject.name.uk} />
+      <Back to={{ name: "subject", subjectId }} label={nameOf(subject.name)} />
       <TopicEditor
         key={topicId ?? "+"}
         api={api}
@@ -70,7 +70,7 @@ function TopicEditor({ api, reload, subjectId, topic, taken }: EditorProps) {
 
   async function remove() {
     if (!topic) return;
-    if (!window.confirm(t.confirmDeleteTopic(topic.title.uk, topic.ns.length))) return;
+    if (!window.confirm(t.confirmDeleteTopic(nameOf(topic.title), topic.ns.length))) return;
     if (await run(() => api.remove({ kind: "topics", subjectId, topicId: topic.id }))) {
       await reload();
       navigate({ name: "subject", subjectId });
@@ -79,12 +79,12 @@ function TopicEditor({ api, reload, subjectId, topic, taken }: EditorProps) {
 
   return (
     <form className="card" onSubmit={save}>
-      <h1>{isNew ? t.newTopic : topic.title.uk}</h1>
+      <h1>{isNew ? t.newTopic : nameOf(topic.title)}</h1>
       <Field
         label={t.id}
         value={form.id}
         disabled={!isNew}
-        hint={isNew ? undefined : t.idFixed}
+        hint={isNew ? t.idHint : t.idFixed}
         required
         onChange={(id) => setForm({ ...form, id })}
       />
@@ -139,7 +139,7 @@ function QuestionList({
             to: { name: "question", subjectId, topicId: topic.id, n: q.n },
             lead: q.n,
             title: q.q,
-            meta: q.en ? "uk · en" : "uk",
+            meta: q.en ? t.bothLangs : t.ukOnly,
           }))}
         />
       )}

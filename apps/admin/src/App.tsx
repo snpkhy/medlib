@@ -1,5 +1,16 @@
-import { type Catalog, canManageUsers } from "@medlib/shared";
-import { HeartPulse, LayoutGrid, LogOut, Menu, Monitor, Moon, Sun, Users, X } from "lucide-react";
+import { type Catalog, canEdit, canManageUsers } from "@medlib/shared";
+import {
+  HeartPulse,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  Monitor,
+  Moon,
+  ScrollText,
+  Sun,
+  Users,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ErrorBox, Loading } from "./components";
 import { createApi } from "./lib/api";
@@ -7,12 +18,14 @@ import { MeContext } from "./lib/me";
 import { hrefOf, useRoute } from "./lib/router";
 import { type Route, routePath } from "./lib/routes";
 import { initialOf } from "./lib/stats";
-import { t } from "./lib/texts";
+import { LANG_NAMES, LANGS, t } from "./lib/texts";
 import { THEME_CHOICES, type ThemeChoice } from "./lib/theme";
 import { useAsync } from "./lib/useAsync";
+import { useLang } from "./lib/useLang";
 import { useTheme } from "./lib/useTheme";
 import { ExamScreen } from "./screens/ExamScreen";
 import { Home } from "./screens/Home";
+import { LogsScreen } from "./screens/LogsScreen";
 import { QuestionScreen } from "./screens/QuestionScreen";
 import { SubjectScreen } from "./screens/SubjectScreen";
 import { TopicScreen } from "./screens/TopicScreen";
@@ -28,6 +41,7 @@ const api = createApi();
 export function App() {
   const route = useRoute();
   const [theme, setTheme] = useTheme();
+  const [lang, setLang] = useLang();
   // Asking who the editor is first also tells whether Access lets this browser in at all.
   const me = useAsync("me", api.me);
   const [catalog, setCatalog] = useState<{ data: Catalog | null; error: unknown }>({
@@ -55,7 +69,9 @@ export function App() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `path` is the trigger, not an input
   useEffect(() => setMenuOpen(false), [path]);
 
-  const onUsers = route.name === "users";
+  const section = route.name === "users" || route.name === "logs" ? route.name : "content";
+  const navLink = (name: typeof section) =>
+    section === name ? "nav-link nav-link--active" : "nav-link";
   return (
     <div className="shell">
       <header className="mobilebar">
@@ -92,21 +108,31 @@ export function App() {
         </div>
         <nav className="nav">
           <a
-            className={onUsers ? "nav-link" : "nav-link nav-link--active"}
+            className={navLink("content")}
             href={hrefOf({ name: "home" })}
-            aria-current={onUsers ? undefined : "page"}
+            aria-current={section === "content" ? "page" : undefined}
           >
             <LayoutGrid size={19} />
             {t.content}
           </a>
           {me.data && canManageUsers(me.data.role) && (
             <a
-              className={onUsers ? "nav-link nav-link--active" : "nav-link"}
+              className={navLink("users")}
               href={hrefOf({ name: "users" })}
-              aria-current={onUsers ? "page" : undefined}
+              aria-current={section === "users" ? "page" : undefined}
             >
               <Users size={19} />
               {t.users}
+            </a>
+          )}
+          {me.data && canEdit(me.data.role) && (
+            <a
+              className={navLink("logs")}
+              href={hrefOf({ name: "logs" })}
+              aria-current={section === "logs" ? "page" : undefined}
+            >
+              <ScrollText size={19} />
+              {t.logs}
             </a>
           )}
         </nav>
@@ -122,23 +148,39 @@ export function App() {
               </span>
             </div>
           )}
-          {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a form */}
-          <div className="theme" role="group" aria-label={t.theme}>
-            {THEME_CHOICES.map((choice) => {
-              const Icon = THEME_ICONS[choice];
-              return (
+          <div className="prefs">
+            {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a form */}
+            <div className="theme theme--lang" role="group" aria-label={t.language}>
+              {LANGS.map((choice) => (
                 <button
                   key={choice}
                   type="button"
-                  aria-pressed={theme === choice}
-                  aria-label={t.themeNames[choice]}
-                  title={t.themeNames[choice]}
-                  onClick={() => setTheme(choice)}
+                  lang={choice}
+                  aria-pressed={lang === choice}
+                  onClick={() => setLang(choice)}
                 >
-                  <Icon size={16} />
+                  {LANG_NAMES[choice]}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+            {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a form */}
+            <div className="theme" role="group" aria-label={t.theme}>
+              {THEME_CHOICES.map((choice) => {
+                const Icon = THEME_ICONS[choice];
+                return (
+                  <button
+                    key={choice}
+                    type="button"
+                    aria-pressed={theme === choice}
+                    aria-label={t.themeNames[choice]}
+                    title={t.themeNames[choice]}
+                    onClick={() => setTheme(choice)}
+                  >
+                    <Icon size={16} />
+                  </button>
+                );
+              })}
+            </div>
           </div>
           {!isLocal && (
             <a className="nav-link" href={SIGN_OUT}>
@@ -157,7 +199,10 @@ export function App() {
           <Loading />
         ) : me.data ? (
           <MeContext.Provider value={me.data}>
-            <Screen route={route} api={api} catalog={catalog.data} reload={reload} />
+            {/* A new key per screen replays the entrance animation. */}
+            <div className="screen" key={path}>
+              <Screen route={route} api={api} catalog={catalog.data} reload={reload} />
+            </div>
           </MeContext.Provider>
         ) : null}
       </main>
@@ -202,5 +247,7 @@ function Screen({ route, ...props }: ScreenProps & { route: Route }) {
       return <ExamScreen {...props} examId={route.examId} />;
     case "users":
       return <UsersScreen api={props.api} />;
+    case "logs":
+      return <LogsScreen api={props.api} catalog={props.catalog} />;
   }
 }

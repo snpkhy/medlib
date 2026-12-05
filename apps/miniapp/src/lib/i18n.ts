@@ -233,7 +233,7 @@ const uk = {
     guest: "Гість",
     telegramNote: "Ти в Telegram. Прогрес зберігається на цьому пристрої.",
     guestNote: "Прогрес зберігається в цьому браузері.",
-    loginSoon: "Вхід через Telegram і Google, щоб прогрес був на всіх пристроях, ще в розробці.",
+    loginSoon: "Скоро: вхід через Telegram і Google, щоб прогрес був на всіх пристроях.",
     stats: "Статистика",
     done: "питань пройдено",
     accuracy: "точність",
@@ -472,8 +472,7 @@ const en: Dict = {
     guest: "Guest",
     telegramNote: "You're in Telegram. Progress is saved on this device.",
     guestNote: "Progress is saved in this browser.",
-    loginSoon:
-      "Sign-in with Telegram and Google, to keep progress on all devices, is still in development.",
+    loginSoon: "Coming soon: sign-in with Telegram and Google, to keep progress on all devices.",
     stats: "Statistics",
     done: "questions done",
     accuracy: "accuracy",
