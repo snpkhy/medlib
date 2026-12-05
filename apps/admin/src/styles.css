@@ -1071,71 +1071,190 @@ button:disabled {
   box-shadow: var(--primary-shadow);
 }
 
-.log-list {
-  list-style: none;
-  padding-top: 6px;
-  padding-bottom: 6px;
+.table-card {
+  padding: 0;
+  overflow: hidden;
 }
 
-.log {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 14px 0;
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
 }
 
-.log + .log {
-  border-top: 1px solid var(--line);
+.log-table th {
+  position: sticky;
+  top: 0;
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--field);
+  border-bottom: 1px solid var(--line);
 }
 
-.log-icon {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
+.log-table td {
+  padding: 14px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.log-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.log-table tbody tr {
+  transition: background 0.15s ease;
+}
+
+.log-table tbody tr:hover {
+  background: color-mix(in srgb, var(--tint) 60%, transparent);
+}
+
+.log-when {
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.log-who {
+  width: 24%;
+  min-width: 170px;
+  max-width: 260px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.log-open {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
   background: var(--ok-bg);
   color: var(--ok);
 }
 
-.log--warn .log-icon {
+.log--warn .level {
   background: var(--warn-bg);
   color: var(--warn);
 }
 
-.log--error .log-icon {
+.log--error .level {
   background: var(--bad-bg);
   color: var(--bad);
 }
 
-.log-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+.log-title {
+  display: block;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.log-title {
-  font-weight: 700;
-}
-
 .log-detail {
-  font-size: 14px;
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
   padding: 6px 10px;
   border-radius: 10px;
   background: var(--field);
   border: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 
 .log--error .log-detail {
   border-color: color-mix(in srgb, var(--bad) 30%, var(--line));
 }
 
-.log small {
-  font-size: 13px;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* On narrow screens each row becomes a card with labels, so nothing scrolls sideways. */
+@media (max-width: 720px) {
+  .log-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .log-table,
+  .log-table tbody,
+  .log-table tr,
+  .log-table td {
+    display: block;
+    width: auto;
+  }
+
+  .log-table tbody tr {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 10px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .log-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .log-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .log-table td:nth-child(2) {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .log-when {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+    font-size: 13px;
+  }
+
+  .log-event,
+  .log-who,
+  .log-open {
+    grid-column: 1 / -1;
+  }
+
+  .log-who {
+    min-width: 0;
+    max-width: none;
+    font-size: 13px;
+  }
+
+  .log-who::before {
+    content: attr(data-label) ": ";
+  }
+
+  .log-open {
+    text-align: left;
+  }
+
+  .log-open:empty {
+    display: none;
+  }
 }
 
 .empty {
@@ -1199,7 +1318,7 @@ button:disabled {
 .stats > *,
 .subject-grid > *,
 .items > *,
-.log-list > * {
+.log-table tbody > * {
   animation: rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
@@ -1207,7 +1326,7 @@ button:disabled {
 .stats > :nth-child(2),
 .subject-grid > :nth-child(2),
 .items > :nth-child(2),
-.log-list > :nth-child(2) {
+.log-table tbody > :nth-child(2) {
   animation-delay: 0.04s;
 }
 
@@ -1215,7 +1334,7 @@ button:disabled {
 .stats > :nth-child(3),
 .subject-grid > :nth-child(3),
 .items > :nth-child(3),
-.log-list > :nth-child(3) {
+.log-table tbody > :nth-child(3) {
   animation-delay: 0.08s;
 }
 
@@ -1223,7 +1342,7 @@ button:disabled {
 .stats > :nth-child(4),
 .subject-grid > :nth-child(4),
 .items > :nth-child(4),
-.log-list > :nth-child(4) {
+.log-table tbody > :nth-child(4) {
   animation-delay: 0.12s;
 }
 
@@ -1231,7 +1350,7 @@ button:disabled {
 .stats > :nth-child(n + 5),
 .subject-grid > :nth-child(n + 5),
 .items > :nth-child(n + 5),
-.log-list > :nth-child(n + 5) {
+.log-table tbody > :nth-child(n + 5) {
   animation-delay: 0.16s;
 }
 
@@ -1289,4 +1408,111 @@ button:disabled {
     animation-delay: 0s;
     transition-duration: 0.01ms;
   }
+}
+
+/* ---------- button motion ---------- */
+
+/* Every button reacts: it lifts under the pointer, sinks when pressed, and the main ones shine. */
+button,
+.button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.2s ease,
+    filter 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+button:not(:disabled):hover,
+.button:hover {
+  transform: translateY(-2px);
+}
+
+button:not(.ghost, .danger, .chip, .icon-btn, .scrim):not(:disabled):hover,
+.button:not(.ghost):hover {
+  box-shadow: 0 14px 26px -10px color-mix(in srgb, var(--primary) 70%, transparent);
+}
+
+.ghost:not(:disabled):hover,
+.danger:not(:disabled):hover,
+.chip:hover,
+.icon-btn:hover {
+  box-shadow: var(--hover-shadow);
+}
+
+button:not(:disabled):active,
+.button:active {
+  transform: translateY(0) scale(0.96);
+  transition-duration: 0.06s;
+}
+
+/* A light sweeps across the main buttons on hover. */
+button[type="submit"]::after,
+.button:not(.ghost)::after,
+.chip[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.65s ease;
+  pointer-events: none;
+}
+
+button[type="submit"]:not(:disabled):hover::after,
+.button:not(.ghost):hover::after,
+.chip[aria-pressed="true"]:hover::after {
+  transform: translateX(120%);
+}
+
+/* Buttons that are part of a strip or cover the page stay still. */
+.theme button:hover,
+.theme button:active,
+.scrim:hover,
+.scrim:active {
+  transform: none;
+  box-shadow: none;
+}
+
+.theme button[aria-pressed="true"]:hover {
+  box-shadow: var(--card-shadow);
+}
+
+.icon-btn svg,
+.chip svg,
+.ghost svg {
+  transition: transform 0.25s ease;
+}
+
+.icon-btn:hover svg {
+  transform: rotate(-8deg) scale(1.08);
+}
+
+.ghost:hover .lucide-refresh-cw {
+  transform: rotate(120deg);
+}
+
+.button:hover .lucide-plus {
+  transform: rotate(90deg);
+}
+
+.button svg {
+  transition: transform 0.25s ease;
+}
+
+.nav-link svg {
+  transition: transform 0.2s ease;
+}
+
+.nav-link:hover svg {
+  transform: translateX(2px) scale(1.08);
 }

@@ -104,34 +104,57 @@ export function LogsScreen({ api, catalog }: { api: Api; catalog: Catalog }) {
           <p className="muted">{t.noLogs}</p>
         </div>
       ) : (
-        <ol className="card log-list">
-          {state.entries.map((entry) => {
-            const view = describeLog(entry, catalog);
-            const Icon = ICONS[entry.level];
-            return (
-              <li key={entry.id} className={`log log--${entry.level}`}>
-                <span className="log-icon" aria-hidden="true">
-                  <Icon size={18} />
-                </span>
-                <span className="log-text">
-                  <span className="log-title">{view.title}</span>
-                  {view.detail && <span className="log-detail">{view.detail}</span>}
-                  <small className="muted">
-                    {entry.actor ? `${entry.actor} · ` : ""}
-                    <time dateTime={`${entry.at.replace(" ", "T")}Z`}>
-                      {timeAgo(entry.at, now)}
-                    </time>
-                  </small>
-                </span>
-                {view.open && (
-                  <a className="button small ghost" href={hrefOf(view.open)}>
-                    {t.open}
-                  </a>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        <div className="card table-card">
+          <table className="log-table">
+            <thead>
+              <tr>
+                <th scope="col">{t.logCols.when}</th>
+                <th scope="col">{t.logCols.type}</th>
+                <th scope="col">{t.logCols.event}</th>
+                <th scope="col">{t.logCols.who}</th>
+                <th scope="col">
+                  <span className="sr-only">{t.open}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.entries.map((entry) => {
+                const view = describeLog(entry, catalog);
+                const Icon = ICONS[entry.level];
+                const iso = `${entry.at.replace(" ", "T")}Z`;
+                return (
+                  <tr key={entry.id} className={`log log--${entry.level}`}>
+                    <td className="log-when" data-label={t.logCols.when}>
+                      <time dateTime={iso} title={new Date(iso).toLocaleString(t.locale)}>
+                        {timeAgo(entry.at, now)}
+                      </time>
+                    </td>
+                    <td data-label={t.logCols.type}>
+                      <span className="level">
+                        <Icon size={14} aria-hidden="true" />
+                        {t.logLevelNames[entry.level]}
+                      </span>
+                    </td>
+                    <td className="log-event" data-label={t.logCols.event}>
+                      <span className="log-title">{view.title}</span>
+                      {view.detail && <span className="log-detail">{view.detail}</span>}
+                    </td>
+                    <td className="log-who" data-label={t.logCols.who}>
+                      {entry.actor ?? <span className="muted">{t.system}</span>}
+                    </td>
+                    <td className="log-open">
+                      {view.open && (
+                        <a className="button small ghost" href={hrefOf(view.open)}>
+                          {t.open}
+                        </a>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {state.next !== null && (
         <div className="more">

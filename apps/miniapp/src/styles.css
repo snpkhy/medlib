@@ -1409,3 +1409,97 @@ button.row:not(:disabled):hover .row-icon,
     transition-duration: 0.01ms;
   }
 }
+
+/* ---------- button motion ---------- */
+
+/* Buttons sink when pressed everywhere, and on a computer they also lift and shine. */
+.btn,
+.chip-btn,
+.icon-tile--button,
+.segmented button,
+.tab,
+.opt {
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.2s ease,
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.15s ease;
+}
+
+.btn:not(:disabled):active,
+.chip-btn:active,
+.icon-tile--button:active,
+.tab:active,
+.segmented button:active {
+  transform: scale(0.95);
+  transition-duration: 0.06s;
+}
+
+.opt:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.btn--primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn--primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.4) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+
+.btn svg {
+  transition: transform 0.25s ease;
+}
+
+@media (hover: hover) {
+  .btn:not(:disabled):hover,
+  .chip-btn:hover,
+  .icon-tile--button:hover {
+    transform: translateY(-2px);
+  }
+
+  .btn--primary:not(:disabled):hover {
+    box-shadow: 0 16px 30px -10px color-mix(in srgb, var(--primary) 75%, transparent);
+  }
+
+  .btn--soft:hover,
+  .chip-btn:hover,
+  .icon-tile--button:hover {
+    box-shadow: var(--shadow);
+  }
+
+  .btn--primary:not(:disabled):hover::after {
+    transform: translateX(120%);
+    transition: transform 0.65s ease;
+  }
+
+  .btn:hover svg {
+    transform: translateX(3px);
+  }
+
+  .opt:not(:disabled):hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
+  }
+
+  .chip-btn:hover svg,
+  .icon-tile--button:hover svg {
+    transform: rotate(-10deg) scale(1.08);
+    transition: transform 0.25s ease;
+  }
+}
