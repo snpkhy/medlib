@@ -1,28 +1,38 @@
 :root {
-  --bg: #fbf7f8;
+  --bg: #f6f3f7;
+  /* Soft colour behind the top of every page, so the light theme does not look flat. */
+  --page-glow:
+    radial-gradient(70% 420px at 85% -80px, rgba(239, 67, 89, 0.13), transparent 70%),
+    radial-gradient(60% 380px at 0% -60px, rgba(123, 63, 209, 0.1), transparent 70%);
   --card: #ffffff;
-  --line: #efe2e6;
-  --text: #1a0f13;
-  --muted: #7a6a70;
-  --primary: #d93a4a;
+  --line: #ebe4ea;
+  --text: #1b1219;
+  --muted: #75686f;
+  --primary: #e03a4f;
   --on-primary: #ffffff;
-  --accent: #e8743f;
-  --tint: #fde9ec;
-  --hero: #140b0f;
-  --hero-text: #f7eef1;
-  --hero-muted: #b8a6ad;
-  --hero-line: rgba(255, 255, 255, 0.14);
-  --hero-eyebrow: #f2626e;
-  /* Red and violet glows behind the hero, as on a heart monitor. */
+  --accent: #f0714a;
+  --tint: #fdecef;
+  --tile: linear-gradient(140deg, #ef4359, #d6336c 55%, #8a3fd1);
+  --hero: linear-gradient(135deg, #ef4359 0%, #d6336c 48%, #7b3fd1 100%);
+  --hero-text: #ffffff;
+  --hero-muted: rgba(255, 255, 255, 0.84);
+  --hero-line: rgba(255, 255, 255, 0.26);
+  --hero-eyebrow: rgba(255, 255, 255, 0.92);
   --hero-glow:
-    radial-gradient(120% 90% at 100% 0%, rgba(232, 80, 91, 0.32), transparent 60%),
-    radial-gradient(90% 80% at 0% 100%, rgba(120, 52, 160, 0.3), transparent 60%);
+    radial-gradient(90% 120% at 100% 0%, rgba(255, 255, 255, 0.26), transparent 55%),
+    radial-gradient(70% 90% at 0% 100%, rgba(255, 168, 112, 0.38), transparent 60%);
+  --hero-btn: #ffffff;
+  --hero-btn-text: #d6334a;
+  --hero-bar: #ffffff;
+  --hero-shadow: 0 22px 44px -18px rgba(214, 51, 108, 0.6);
   --ok: #15924a;
   --ok-bg: #e3f6ea;
   --bad: #d0202f;
   --bad-bg: #fde9eb;
-  --primary-shadow: 0 8px 20px rgba(217, 58, 74, 0.28);
-  --shadow: 0 10px 28px rgba(26, 15, 19, 0.1);
+  --primary-shadow: 0 10px 22px -8px rgba(224, 58, 79, 0.55);
+  --shadow: 0 16px 36px -12px rgba(40, 16, 28, 0.18);
+  --card-shadow: 0 1px 2px rgba(40, 16, 28, 0.04), 0 8px 24px -10px rgba(40, 16, 28, 0.12);
+  --sidebar-bg: rgba(255, 255, 255, 0.72);
   --viewer: radial-gradient(circle at 50% 35%, #33202a, #120a0d 75%);
   --radius: 22px;
   color-scheme: light;
@@ -46,6 +56,16 @@
   --hero-glow:
     radial-gradient(120% 90% at 100% 0%, rgba(236, 79, 92, 0.28), transparent 60%),
     radial-gradient(90% 80% at 0% 100%, rgba(120, 52, 160, 0.32), transparent 60%);
+  --hero-btn: var(--primary);
+  --hero-btn-text: #ffffff;
+  --hero-bar: linear-gradient(90deg, var(--primary), var(--accent));
+  --hero-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  --page-glow:
+    radial-gradient(70% 420px at 85% -80px, rgba(236, 79, 92, 0.12), transparent 70%),
+    radial-gradient(60% 380px at 0% -60px, rgba(120, 52, 160, 0.12), transparent 70%);
+  --tile: linear-gradient(140deg, #ec4f5c, #c43a6e 60%, #7a3cc0);
+  --card-shadow: none;
+  --sidebar-bg: rgba(27, 16, 21, 0.78);
   --ok: #46c57e;
   --ok-bg: #11291b;
   --bad: #ff6672;
@@ -61,10 +81,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  background: var(--bg);
+}
+
 html,
 body {
   margin: 0;
-  background: var(--bg);
   color: var(--text);
   font:
     500 16px / 1.45 "Manrope Variable",
@@ -75,6 +98,11 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
+}
+
+body {
+  background: var(--page-glow) no-repeat;
+  min-height: 100dvh;
 }
 
 button,
@@ -148,16 +176,18 @@ p {
   width: 44px;
   height: 44px;
   border-radius: 14px;
-  background: var(--primary);
+  background: var(--tile);
   color: var(--on-primary);
   display: grid;
   place-items: center;
+  box-shadow: var(--primary-shadow);
 }
 
 .icon-tile--button {
   background: var(--card);
   color: var(--text);
   border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
 }
 
 .chip-btn {
@@ -172,6 +202,7 @@ p {
   border-radius: 999px;
   background: var(--card);
   border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
   font-size: 13px;
   font-weight: 800;
 }
@@ -182,6 +213,7 @@ p {
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  color: var(--muted);
 }
 
 .eyebrow {
@@ -226,7 +258,29 @@ p {
 .hero {
   background: var(--hero-glow), var(--hero);
   color: var(--hero-text);
-  box-shadow: var(--shadow);
+  box-shadow: var(--hero-shadow);
+}
+
+.hero .btn--primary {
+  background: var(--hero-btn);
+  color: var(--hero-btn-text);
+}
+
+.hero .btn--ghost {
+  color: var(--hero-eyebrow);
+}
+
+.hero .bar span {
+  background: var(--hero-bar);
+}
+
+.hero .avatar {
+  background: var(--hero-line);
+  color: var(--hero-text);
+}
+
+.hero .tile {
+  box-shadow: none;
 }
 
 .hero h3 {
@@ -271,6 +325,7 @@ p {
 .part-card {
   background: var(--card);
   border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
 }
 
 .card--link {
@@ -368,6 +423,7 @@ p {
   background: var(--card);
   border: 1px solid var(--line);
   color: var(--text);
+  box-shadow: var(--card-shadow);
 }
 
 .btn--ghost {
@@ -418,6 +474,7 @@ p {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  box-shadow: var(--card-shadow);
 }
 
 .tile strong {
@@ -437,6 +494,7 @@ p {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
+  box-shadow: var(--card-shadow);
 }
 
 .row {
@@ -628,6 +686,7 @@ button.row:not(:disabled):active {
   border-radius: 18px;
   background: var(--card);
   border: 1.5px solid var(--line);
+  box-shadow: var(--card-shadow);
   transition:
     border-color 0.15s ease,
     background 0.15s ease,
@@ -803,6 +862,7 @@ button.row:not(:disabled):active {
   border-radius: 18px;
   background: var(--card);
   border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
   min-width: 0;
 }
 
@@ -891,6 +951,7 @@ button.row:not(:disabled):active {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 16px;
+  box-shadow: var(--card-shadow);
 }
 
 .search {
@@ -947,7 +1008,7 @@ button.row:not(:disabled):active {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--tile);
   color: var(--on-primary);
   display: grid;
   place-items: center;
@@ -962,6 +1023,7 @@ button.row:not(:disabled):active {
   border-radius: 999px;
   background: var(--card);
   border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
 }
 
 .segmented button {
@@ -975,8 +1037,9 @@ button.row:not(:disabled):active {
 }
 
 .segmented button.active {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--tile);
+  color: var(--on-primary);
+  box-shadow: var(--primary-shadow);
 }
 
 /* ---------- states ---------- */
@@ -1074,10 +1137,8 @@ button.row:not(:disabled):active {
     border-radius: 0;
     border: 0;
     border-right: 1px solid var(--line);
-    background: var(--card);
+    background: var(--sidebar-bg);
     box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 
   .tabbar-brand {
@@ -1133,9 +1194,26 @@ button.row:not(:disabled):active {
     height: min(70dvh, 640px);
   }
 
-  button.row:not(:disabled):hover,
+  button.row:not(:disabled):hover {
+    background: var(--tint);
+  }
+
+  .card--link,
+  .model-card {
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease,
+      border-color 0.15s ease;
+  }
+
   .card--link:hover,
   .model-card:hover {
-    background: var(--tint);
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
+    box-shadow: var(--shadow);
+  }
+
+  .btn--primary:hover {
+    filter: brightness(1.06);
   }
 }
