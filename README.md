@@ -204,6 +204,23 @@ project skills live in `.claude/skills`:
 | `bot`        | handlers, texts, settings and D1 migrations of the bot                 |
 | `testing`    | what to test, where, and how the bot tests run                         |
 
+Third-party skills for Cloudflare, security and TypeScript/JavaScript are adapted from their
+upstream repositories; `.claude/skills/THIRD_PARTY_NOTICES.md` lists the sources, commits,
+licenses and changes. The repo's rules win over them.
+
+| Skill                        | What it does                                                       |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `workers-best-practices`     | Cloudflare Workers practices and anti-patterns (Cloudflare)        |
+| `wrangler`                   | Wrangler commands and config, no deploys unless asked (Cloudflare) |
+| `workers-development`        | local Worker development and debugging (Cloudflare)                |
+| `cloudflare-one`             | reaching APIs behind Cloudflare Access (Cloudflare)                |
+| `security-audit`             | security guidance, focused reviews, full audits (Cloudflare)       |
+| `sharp-edges`                | finding easy-to-misuse APIs and configs (Trail of Bits)            |
+| `differential-review`        | security review of a diff (Trail of Bits)                          |
+| `review-diff`                | review against repo standards and the spec (Matt Pocock)           |
+| `typescript-advanced-types`  | advanced TypeScript types (wshobson/agents)                        |
+| `modern-javascript-patterns` | modern JavaScript idioms (wshobson/agents)                         |
+
 More skills can be added from [skills.sh](https://www.skills.sh/). Read a skill before installing
 it: it becomes instructions the agent follows.
 
