@@ -1,6 +1,6 @@
 import type { Catalog, LogEntry } from "@medlib/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { describeLog, timeAgo } from "../src/lib/logs";
+import { changeText, dateAndTime, describeLog, logReport } from "../src/lib/logs";
 import { setLang } from "../src/lib/texts";
 
 const catalog = {
@@ -16,7 +16,7 @@ const catalog = {
 
 function entry(overrides: Partial<LogEntry>): LogEntry {
   return {
-    id: 1,
+    id: 7,
     at: "2026-12-06 10:00:00",
     level: "info",
     actor: "ed@example.com",
@@ -24,6 +24,11 @@ function entry(overrides: Partial<LogEntry>): LogEntry {
     target: "admin/questions/anatomy/topic1/1.1",
     status: 200,
     message: null,
+    requestId: "8f2a-ray",
+    durationMs: 42,
+    action: "updated",
+    changes: [{ field: "q" }, { field: "answer", from: "0", to: "2" }],
+    details: null,
     ...overrides,
   };
 }
@@ -31,17 +36,35 @@ function entry(overrides: Partial<LogEntry>): LogEntry {
 afterEach(() => setLang("uk"));
 
 describe("describeLog", () => {
-  it("names a saved question by its topic and links to it", () => {
+  it("says what changed in a question and where it is", () => {
     expect(describeLog(entry({}), catalog)).toEqual({
-      title: "Збережено питання 1.1 у темі «Кістки»",
+      what: "Змінено питання",
+      changes: ["Текст питання", "Правильна відповідь: A → C"],
+      where: ["Контент", "Анатомія", "Тема 1", "Питання 1.1"],
       detail: null,
       open: { name: "question", subjectId: "anatomy", topicId: "topic1", n: "1.1" },
     });
   });
 
+  it("tells created from saved without changes, and old entries from new", () => {
+    const created = describeLog(entry({ action: "created", changes: null }), catalog);
+    expect(created.what).toBe("Створено питання");
+    expect(created.changes).toEqual([]);
+    expect(describeLog(entry({ changes: [] }), catalog).changes).toEqual([
+      "Нічого не змінилося: збережено те саме",
+    ]);
+    expect(describeLog(entry({ action: null, changes: null }), catalog).what).toBe(
+      "Збережено зміни",
+    );
+  });
+
   it("does not link to something that was deleted", () => {
-    const view = describeLog(entry({ method: "DELETE", target: "admin/subjects/latin" }), catalog);
-    expect(view.title).toBe("Видалено предмет «latin»");
+    const view = describeLog(
+      entry({ method: "DELETE", target: "admin/subjects/latin", action: "deleted" }),
+      catalog,
+    );
+    expect(view.what).toBe("Видалено предмет разом з його темами й питаннями");
+    expect(view.where).toEqual(["Контент", "latin"]);
     expect(view.open).toBeNull();
   });
 
@@ -50,7 +73,7 @@ describe("describeLog", () => {
       entry({ level: "warn", status: 403, message: "your role cannot change content" }),
       catalog,
     );
-    expect(forbidden.title).toBe("Не вдалося зберегти питання 1.1 у темі «Кістки»");
+    expect(forbidden.what).toBe("Не вдалося зберегти питання");
     expect(forbidden.detail).toBe("Роль цієї людини не дозволяє таку дію.");
     const invalid = describeLog(
       entry({ level: "warn", status: 400, message: "body must be valid JSON" }),
@@ -64,10 +87,19 @@ describe("describeLog", () => {
     expect(other.detail).toBe("a must point at an option");
   });
 
-  it("describes access changes, strangers and server failures", () => {
-    expect(describeLog(entry({ target: "admin/users/a%40b.com" }), catalog).title).toBe(
-      "Надано або змінено доступ: a@b.com",
+  it("describes role changes, strangers and server failures", () => {
+    const role = describeLog(
+      entry({
+        target: "admin/users/a%40b.com",
+        changes: [{ field: "role", from: "viewer", to: "editor" }],
+      }),
+      catalog,
     );
+    expect(role).toMatchObject({
+      what: "Змінено роль користувача",
+      changes: ["Роль: Перегляд → Редактор"],
+      where: ["Користувачі", "a@b.com"],
+    });
     const stranger = describeLog(
       entry({
         level: "warn",
@@ -79,41 +111,77 @@ describe("describeLog", () => {
       }),
       catalog,
     );
-    expect(stranger.title).toBe("Спроба увійти без доступу: x@gmail.com");
+    expect([stranger.what, stranger.where]).toEqual([
+      "Спроба увійти без доступу",
+      ["Вхід в адмінку"],
+    ]);
     const failure = describeLog(
-      entry({
-        level: "error",
-        status: 500,
-        method: "GET",
-        target: "catalog",
-        actor: null,
-        message: "D1 is down",
-      }),
+      entry({ level: "error", status: 500, method: "GET", target: "catalog", actor: null }),
       catalog,
     );
-    expect(failure.title).toBe("Збій на сервері: список предметів");
-    expect(failure.detail).toContain("D1 is down");
+    expect([failure.what, failure.where]).toEqual([
+      "Збій сервера: сторінка не завантажилася",
+      ["Застосунок студента", "Список предметів"],
+    ]);
+    expect(describeLog(entry({ level: "error", status: 500, action: null }), catalog).what).toBe(
+      "Збій сервера: зміну не збережено",
+    );
   });
 
   it("speaks English and uses English names when there are any", () => {
     setLang("en");
-    expect(describeLog(entry({ target: "admin/subjects/anatomy" }), catalog).title).toBe(
-      "Saved subject “Anatomy”",
+    const subject = describeLog(
+      entry({
+        target: "admin/subjects/anatomy",
+        changes: [{ field: "nameUk", from: "Анатомія", to: "Анатомія людини" }],
+      }),
+      catalog,
     );
-    expect(describeLog(entry({}), catalog).title).toBe("Saved question 1.1 in the topic “Кістки”");
+    expect(subject).toMatchObject({
+      what: "Subject changed",
+      changes: ["Name: Анатомія → Анатомія людини"],
+      where: ["Content", "Anatomy"],
+    });
   });
 });
 
-describe("timeAgo", () => {
-  const now = new Date("2026-12-06T12:00:00Z");
-  it("is relative for the last day", () => {
-    expect(timeAgo("2026-12-06 11:59:40", now)).toBe("щойно");
-    expect(timeAgo("2026-12-06 11:55:00", now)).toBe("5 хв тому");
-    expect(timeAgo("2026-12-06 09:00:00", now)).toBe("3 год тому");
+describe("changeText", () => {
+  it("shows places from one and empty values", () => {
+    expect(changeText({ field: "position", from: "0", to: "3" })).toBe("Місце в списку: 1 → 4");
+    expect(changeText({ field: "nameEn", from: null, to: "Anatomy" })).toBe(
+      "Назва англійською: порожньо → Anatomy",
+    );
+  });
+});
+
+describe("logReport", () => {
+  it("has everything a developer needs", () => {
+    const e = entry({ level: "error", status: 500, message: "D1 is down", details: "Error: x" });
+    const report = logReport(e, describeLog(e, catalog));
+    expect(report).toContain("MedLib admin log #7");
+    expect(report).toContain("Request: PUT /v1/admin/questions/anatomy/topic1/1.1");
+    expect(report).toContain("Response: 500 D1 is down");
+    expect(report).toContain("Request id: 8f2a-ray");
+    expect(report).toContain("Where: Контент > Анатомія > Тема 1 > Питання 1.1");
+    expect(report).toContain("Details:\nError: x");
+  });
+});
+
+describe("dateAndTime", () => {
+  it("gives the full date and the time", () => {
+    expect(dateAndTime("2026-12-06 09:05:00", "UTC")).toEqual({
+      date: "06.12.2026",
+      time: "09:05",
+      iso: "2026-12-06T09:05:00Z",
+    });
+    setLang("en");
+    expect(dateAndTime("2026-12-06 21:40:00", "UTC")).toMatchObject({
+      date: "06/12/2026",
+      time: "21:40",
+    });
   });
 
-  it("shows a date for older entries and keeps text it cannot read", () => {
-    expect(timeAgo("2026-12-01 09:00:00", now)).toMatch(/1/);
-    expect(timeAgo("yesterday", now)).toBe("yesterday");
+  it("returns null for text it cannot read", () => {
+    expect(dateAndTime("yesterday")).toBeNull();
   });
 });

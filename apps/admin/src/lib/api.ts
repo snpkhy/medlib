@@ -14,6 +14,8 @@ export class ApiError extends Error {
     message: string,
     /** For 403 "not a user": the account Access signed in, to tell the editor which one. */
     readonly email?: string,
+    /** The id the API gave the request, to find its log entry. */
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -79,7 +81,7 @@ async function errorFrom(res: Response): Promise<ApiError> {
   } catch {
     // Not JSON: keep the status text.
   }
-  return new ApiError(res.status, message, email);
+  return new ApiError(res.status, message, email, res.headers.get("x-request-id") ?? undefined);
 }
 
 export function createApi(fetchFn: typeof fetch = (...args) => fetch(...args)): Api {

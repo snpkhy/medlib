@@ -19,6 +19,9 @@ describe("errorText", () => {
       "Помилка: a must be the index",
     );
     expect(errorText(new ApiError(500, "something went wrong on the server"))).toBe(t.serverError);
+    expect(errorText(new ApiError(500, "something went wrong", undefined, "abc123"))).toBe(
+      `${t.serverError} ${t.requestCode("abc123")}`,
+    );
     expect(errorText(new TypeError("Failed to fetch"))).toBe("Помилка: Failed to fetch");
     expect(errorText("??")).toBe(t.loadFailed);
   });

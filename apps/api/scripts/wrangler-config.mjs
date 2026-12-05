@@ -48,6 +48,8 @@ const config = {
   main: "src/index.ts",
   compatibility_date: "2026-11-01",
   compatibility_flags: ["nodejs_compat"],
+  // Workers Logs keeps what the Worker writes with console.*, including every log entry as JSON.
+  observability: { enabled: true },
   // The admin app (apps/admin, built into dist/admin) is served at /admin/ from this Worker, so
   // that one Access application covers the admin page and the /v1/admin API on the same host.
   ...(withAssets ? { assets: { directory: "../admin/dist" } } : {}),

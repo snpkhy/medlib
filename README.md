@@ -232,13 +232,18 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
 | `PUT`/`DELETE /v1/admin/topics/<s>/<t>`        | editors  | a topic of a subject                       |
 | `PUT`/`DELETE /v1/admin/questions/<s>/<t>/<n>` | editors  | a question: `{q, o, e, a, en?, position?}` |
 | `PUT`/`DELETE /v1/admin/exams/<id>`            | editors  | a mock exam: `{name, subjects, position?}` |
-| `GET /v1/admin/logs?level=&before=`            | editors  | `{entries, next}`, newest first, 50 a page |
+| `GET /v1/admin/logs?level=&before=`            | admins   | `{entries, next}`, newest first, 50 a page |
 
 - Public reads are cached for a minute and allow any origin.
-- **Logs.** The `logs` table keeps 30 days of: every change in the admin (who, what), every refused
-  change with the reason, signed-in accounts that are not users, and server failures (500) on any
-  route. Reads are not logged. A failure answers with a plain message; the details go only to the
-  log and `console.error`. The admin shows them under `Логи`.
+- **Logs.** The `logs` table keeps 30 days of: every change in the admin (who, what, whether it
+  created, changed or deleted something, and which fields changed, with old and new values when
+  they are short), every refused change with the reason, signed-in accounts that are not users,
+  and server failures (500) on any route with the error's stack. Reads are not logged. Every entry
+  also carries the request id (Cloudflare's ray id) and how long the request took, and goes to the
+  Worker's own log as one JSON line (Workers Logs is turned on; `wrangler tail` shows it too).
+  Every answer has an `x-request-id` header; a failure answers with a plain message and that id,
+  which the admin shows so an editor can quote it. The admin shows the log to admins under `Логи`, with a
+  "Details" panel and a button that copies an entry for a developer.
 - **Sign-in.** Admin routes accept only requests that came through **Cloudflare Access**: the
   Worker checks the `Cf-Access-Jwt-Assertion` token against the team's keys and the application's
   AUD tag. Set Access up with Google as the only login method, so editors sign in with their
@@ -249,7 +254,7 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
 
   | Role     | Can                                   |
   | -------- | ------------------------------------- |
-  | `admin`  | everything, and add or remove users   |
+  | `admin`  | everything, users, and the logs       |
   | `editor` | create, change and delete content     |
   | `viewer` | open the admin and look, nothing else |
 

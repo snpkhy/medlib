@@ -2,6 +2,33 @@
 export const LOG_LEVELS = ["info", "warn", "error"] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
+export type LogAction = "created" | "updated" | "deleted";
+
+/** Fields of subjects, topics, questions, exams and users that a log entry can name. */
+export const LOG_FIELDS = [
+  "nameUk",
+  "nameEn",
+  "num",
+  "titleUk",
+  "titleEn",
+  "q",
+  "options",
+  "explanations",
+  "answer",
+  "en",
+  "subjects",
+  "position",
+  "role",
+] as const;
+export type LogField = (typeof LOG_FIELDS)[number];
+
+/** One changed field; `from` and `to` are there only when both values are short. */
+export interface LogChange {
+  field: LogField;
+  from?: string | null;
+  to?: string | null;
+}
+
 export interface LogEntry {
   id: number;
   /** UTC time, "YYYY-MM-DD HH:MM:SS". */
@@ -13,6 +40,15 @@ export interface LogEntry {
   target: string;
   status: number;
   message: string | null;
+  /** Ties the entry to the request: Cloudflare's ray id, or a random id locally. */
+  requestId: string | null;
+  durationMs: number | null;
+  /** For a change that went through. */
+  action: LogAction | null;
+  /** For an update: the fields that changed. Empty when it was saved without changes. */
+  changes: LogChange[] | null;
+  /** For a server failure: the error and where it was thrown. */
+  details: string | null;
 }
 
 export interface LogPage {

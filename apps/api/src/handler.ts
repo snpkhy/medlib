@@ -4,6 +4,8 @@ import {
   isId,
   isLogLevel,
   isQuestionNumber,
+  type LogAction,
+  type LogChange,
   type Me,
   normalizeEmail,
   type Parsed,
@@ -15,6 +17,7 @@ import {
   type Role,
 } from "@medlib/shared";
 import { ACCESS_HEADER, type Editor, type LoadKeys, verifyAccessToken } from "./access";
+import { after, before, diff, type Fields } from "./changes";
 import * as content from "./content";
 import { type Config, type Env, parseConfig } from "./env";
 import { listLogs, writeLog } from "./logs";
@@ -90,6 +93,25 @@ interface Caller {
 
 const noStore = { headers: { "cache-control": "no-store" } };
 
+/** What a change did, filled in by the route and written to the log. */
+interface Note {
+  action?: LogAction;
+  changes?: LogChange[] | null;
+}
+
+/** Notes a save: created when there was no row before, otherwise the fields that changed. */
+function saved(note: Note, old: Fields | null, next: Fields): Response {
+  note.action = old ? "updated" : "created";
+  note.changes = old ? diff(old, next) : null;
+  return ok();
+}
+
+/** Notes a delete that found its row. */
+function removed(note: Note, found: boolean, what: string): Response {
+  if (found) note.action = "deleted";
+  return done(found, what);
+}
+
 /**
  * `/v1/admin/...`: `me` names the caller; `users` is for admins; content routes take PUT to
  * create or update and DELETE to remove, for admins and editors.
@@ -100,6 +122,7 @@ async function handleAdmin(
   parts: string[],
   caller: Caller,
   owner: string | null,
+  note: Note,
 ): Promise<Response> {
   const { method } = request;
   if (parts[0] === "me" && parts.length === 1) {
@@ -107,7 +130,7 @@ async function handleAdmin(
     const me: Me = caller;
     return json(me, noStore);
   }
-  if (parts[0] === "users") return handleUsers(request, env, parts.slice(1), caller, owner);
+  if (parts[0] === "users") return handleUsers(request, env, parts.slice(1), caller, owner, note);
   if (parts[0] === "logs" && parts.length === 1) return handleLogs(request, env, caller);
 
   if (method !== "PUT" && method !== "DELETE") return error(405, "method not allowed");
@@ -117,40 +140,46 @@ async function handleAdmin(
   if (rest.length > 0) return error(404, "not found");
 
   if (resource === "subjects" && parts.length === 2 && isId(a)) {
-    if (method === "DELETE") return done(await content.deleteSubject(db, a), "subject");
+    if (method === "DELETE") return removed(note, await content.deleteSubject(db, a), "subject");
     const input = await readBody(request, parseSubject);
     if ("response" in input) return input.response;
+    const old = await before.subject(db, a);
     await content.putSubject(db, a, input.value, caller.email);
-    return ok();
+    return saved(note, old, after.subject(input.value));
   }
 
   if (resource === "topics" && parts.length === 3 && isId(a) && isId(b)) {
-    if (method === "DELETE") return done(await content.deleteTopic(db, a, b), "topic");
+    if (method === "DELETE") return removed(note, await content.deleteTopic(db, a, b), "topic");
     const input = await readBody(request, parseTopic);
     if ("response" in input) return input.response;
     if (!(await content.subjectExists(db, a))) return error(404, "subject not found");
+    const old = await before.topic(db, a, b);
     await content.putTopic(db, a, b, input.value, caller.email);
-    return ok();
+    return saved(note, old, after.topic(input.value));
   }
 
   if (resource === "questions" && parts.length === 4 && isId(a) && isId(b) && isQuestionNumber(c)) {
-    if (method === "DELETE") return done(await content.deleteQuestion(db, a, b, c), "question");
+    if (method === "DELETE") {
+      return removed(note, await content.deleteQuestion(db, a, b, c), "question");
+    }
     const input = await readBody(request, parseQuestion);
     if ("response" in input) return input.response;
     if (!(await content.topicExists(db, a, b))) return error(404, "topic not found");
+    const old = await before.question(db, a, b, c);
     await content.putQuestion(db, a, b, c, input.value, caller.email);
-    return ok();
+    return saved(note, old, after.question(input.value));
   }
 
   if (resource === "exams" && parts.length === 2 && isId(a)) {
-    if (method === "DELETE") return done(await content.deleteExam(db, a), "exam");
+    if (method === "DELETE") return removed(note, await content.deleteExam(db, a), "exam");
     const input = await readBody(request, parseExam);
     if ("response" in input) return input.response;
     for (const id of input.value.subjects) {
       if (!(await content.subjectExists(db, id))) return error(400, `unknown subject "${id}"`);
     }
+    const old = await before.exam(db, a);
     await content.putExam(db, a, input.value, caller.email);
-    return ok();
+    return saved(note, old, after.exam(input.value));
   }
 
   return error(404, "not found");
@@ -163,6 +192,7 @@ async function handleUsers(
   parts: string[],
   caller: Caller,
   owner: string | null,
+  note: Note,
 ): Promise<Response> {
   const { method } = request;
   if (parts.length > 1) return error(404, "not found");
@@ -180,17 +210,21 @@ async function handleUsers(
   if (email === owner) return error(400, "the owner cannot be changed or removed");
   if (email === caller.email) return error(400, "you cannot change your own role");
 
-  if (method === "DELETE") return done(await users.deleteUser(env.DB, email), "user");
+  if (method === "DELETE") return removed(note, await users.deleteUser(env.DB, email), "user");
   const input = await readBody(request, parseUser);
   if ("response" in input) return input.response;
+  const old = await before.user(env.DB, email);
   await users.putUser(env.DB, email, input.value.role, caller.email);
-  return ok();
+  return saved(note, old, after.user(input.value.role));
 }
 
-/** `/v1/admin/logs?level=<info|warn|error>&before=<id>`: for admins and editors. */
+/**
+ * `/v1/admin/logs?level=<info|warn|error>&before=<id>`: admins only, since entries name every
+ * person and carry technical details of failures.
+ */
 async function handleLogs(request: Request, env: Env, caller: Caller): Promise<Response> {
   if (request.method !== "GET") return error(405, "method not allowed");
-  if (!canEdit(caller.role)) return error(403, "your role cannot read the logs");
+  if (!canManageUsers(caller.role)) return error(403, "only admins read the logs");
   const query = new URL(request.url).searchParams;
   const level = query.get("level");
   if (level !== null && !isLogLevel(level)) return error(400, "unknown log level");
@@ -212,6 +246,22 @@ async function reasonOf(response: Response): Promise<string | null> {
   }
 }
 
+/** The request a log entry belongs to. */
+interface Trace {
+  requestId: string;
+  started: number;
+}
+
+const traceOf = (request: Request): Trace => ({
+  requestId: request.headers.get("cf-ray") ?? crypto.randomUUID(),
+  started: Date.now(),
+});
+
+const sinceStart = (trace: Trace) => ({
+  requestId: trace.requestId,
+  durationMs: Date.now() - trace.started,
+});
+
 /** Changes are logged; reads are not, except when they fail on the server. */
 async function logAdminResult(
   db: D1Database,
@@ -219,13 +269,32 @@ async function logAdminResult(
   target: string,
   actor: string,
   response: Response,
+  note: Note,
+  trace: Trace,
 ): Promise<void> {
   const change = request.method === "PUT" || request.method === "DELETE";
   const { status } = response;
   if (!change && status < 500) return;
   const level = status >= 500 ? "error" : status >= 400 ? "warn" : "info";
   const message = status >= 400 ? await reasonOf(response) : null;
-  await writeLog(db, { level, actor, method: request.method, target, status, message });
+  await writeLog(db, {
+    level,
+    actor,
+    method: request.method,
+    target,
+    status,
+    message,
+    ...sinceStart(trace),
+    action: status < 400 ? (note.action ?? null) : null,
+    changes: status < 400 ? (note.changes ?? null) : null,
+  });
+}
+
+/** Every answer names its request, so that an editor can point a developer at a log entry. */
+function tagged(response: Response, trace: Trace): Response {
+  const copy = new Response(response.body, response);
+  copy.headers.set("x-request-id", trace.requestId);
+  return copy;
 }
 
 export interface Deps {
@@ -270,12 +339,13 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
     async fetch(request, env): Promise<Response> {
       const url = new URL(request.url);
       const target = url.pathname.replace(/^\/v1\//, "");
+      const trace = traceOf(request);
       try {
-        return await route(request, env, url, target);
+        return tagged(await route(request, env, url, target, trace), trace);
       } catch (err) {
-        // The details go to the log, not to the caller.
+        // The details go to the log, not to the caller; the caller gets the request id.
         const message = err instanceof Error ? err.message : String(err);
-        console.error("request failed", request.method, url.pathname, message);
+        const details = err instanceof Error ? (err.stack ?? `${err.name}: ${err.message}`) : null;
         await writeLog(env.DB, {
           level: "error",
           actor: null,
@@ -283,13 +353,27 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
           target,
           status: 500,
           message,
+          details,
+          ...sinceStart(trace),
         });
-        return error(500, "something went wrong on the server");
+        return tagged(
+          json(
+            { error: "something went wrong on the server", requestId: trace.requestId },
+            { status: 500, ...noStore },
+          ),
+          trace,
+        );
       }
     },
   };
 
-  async function route(request: Request, env: Env, url: URL, target: string): Promise<Response> {
+  async function route(
+    request: Request,
+    env: Env,
+    url: URL,
+    target: string,
+    trace: Trace,
+  ): Promise<Response> {
     let parts: string[];
     try {
       parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
@@ -313,6 +397,7 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
           target,
           status: 403,
           message: "signed in, but not a user of the admin",
+          ...sinceStart(trace),
         });
         // Say which account it was, so the person can ask an admin to add exactly that one.
         return json(
@@ -320,8 +405,9 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
           { status: 403, ...noStore },
         );
       }
-      const response = await handleAdmin(request, env, parts.slice(2), caller, config.owner);
-      await logAdminResult(env.DB, request, target, caller.email, response);
+      const note: Note = {};
+      const response = await handleAdmin(request, env, parts.slice(2), caller, config.owner, note);
+      await logAdminResult(env.DB, request, target, caller.email, response, note, trace);
       return response;
     }
     return handlePublic(request, env, parts.slice(1));

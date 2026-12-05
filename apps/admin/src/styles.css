@@ -1042,35 +1042,6 @@ button:disabled {
 
 /* ---------- logs ---------- */
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.chip {
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: var(--card);
-  color: var(--muted);
-  border: 1px solid var(--line);
-  box-shadow: var(--card-shadow);
-  font-size: 14px;
-}
-
-.chip:hover {
-  color: var(--text);
-  filter: none;
-}
-
-.chip[aria-pressed="true"] {
-  background: var(--tile);
-  color: var(--on-primary);
-  border-color: transparent;
-  box-shadow: var(--primary-shadow);
-}
-
 .table-card {
   padding: 0;
   overflow: hidden;
@@ -1086,7 +1057,7 @@ button:disabled {
   position: sticky;
   top: 0;
   padding: 12px 16px;
-  text-align: left;
+  text-align: center;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -1098,7 +1069,8 @@ button:disabled {
 
 .log-table td {
   padding: 14px 16px;
-  vertical-align: top;
+  text-align: center;
+  vertical-align: middle;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1114,35 +1086,69 @@ button:disabled {
   background: color-mix(in srgb, var(--tint) 60%, transparent);
 }
 
-.log-when {
-  white-space: nowrap;
-  color: var(--muted);
+.log-what {
+  width: 30%;
 }
 
 .log-who {
-  width: 24%;
-  min-width: 170px;
-  max-width: 260px;
+  width: 22%;
   overflow-wrap: anywhere;
   color: var(--muted);
 }
 
-.log-open {
-  text-align: right;
+.log-where {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.log-where a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.log-where a .crumb:last-child {
+  color: var(--primary);
+}
+
+.log-where a:hover .crumb:last-child {
+  text-decoration: underline;
+}
+
+.log-when {
+  width: 150px;
   white-space: nowrap;
+}
+
+.log-when time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.log-when time span:first-child {
+  font-weight: 700;
+}
+
+.log-when time span:last-child {
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .level {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 10px 3px 8px;
+  gap: 6px;
+  padding: 4px 12px 4px 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
-  white-space: nowrap;
   background: var(--ok-bg);
   color: var(--ok);
+}
+
+.level svg {
+  flex-shrink: 0;
 }
 
 .log--warn .level {
@@ -1155,15 +1161,10 @@ button:disabled {
   color: var(--bad);
 }
 
-.log-title {
-  display: block;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
 .log-detail {
   display: block;
-  margin-top: 6px;
+  margin: 8px auto 0;
+  max-width: 340px;
   font-size: 13px;
   padding: 6px 10px;
   border-radius: 10px;
@@ -1176,6 +1177,151 @@ button:disabled {
   border-color: color-mix(in srgb, var(--bad) 30%, var(--line));
 }
 
+.log-changes {
+  margin: 8px auto 0;
+  padding: 0;
+  list-style: none;
+  max-width: 360px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.log-changes li {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--field);
+  overflow-wrap: anywhere;
+}
+
+.log-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.log-more::after {
+  display: none;
+}
+
+.log-more:hover {
+  color: var(--text);
+  transform: none;
+  box-shadow: none;
+}
+
+.log-more svg {
+  transition: transform 0.2s ease;
+}
+
+.log-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.crumbs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 0;
+}
+
+.crumb {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.crumb:last-child {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.crumb + .crumb::before {
+  content: "›";
+  margin: 0 6px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.log--open td {
+  border-bottom: 0;
+}
+
+.log-table .log-details-row td {
+  padding: 2px 16px 16px;
+  text-align: left;
+}
+
+.log-details {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  animation: rise 0.25s ease both;
+}
+
+.log-details-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.log-details dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.log-details dl > .wide {
+  grid-column: span 2;
+}
+
+.log-details dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.log-details dd {
+  margin: 2px 0 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.log-details-label {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.log-details pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1185,7 +1331,7 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* On narrow screens each row becomes a card with labels, so nothing scrolls sideways. */
+/* On narrow screens each row becomes a centred card with labels, so nothing scrolls sideways. */
 @media (max-width: 720px) {
   .log-table thead {
     position: absolute;
@@ -1204,10 +1350,11 @@ button:disabled {
   }
 
   .log-table tbody tr {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 6px 10px;
-    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
     border-bottom: 1px solid var(--line);
   }
 
@@ -1220,40 +1367,31 @@ button:disabled {
     border: 0;
   }
 
-  .log-table td:nth-child(2) {
-    grid-row: 1;
-    grid-column: 1;
-  }
-
-  .log-when {
-    grid-row: 1;
-    grid-column: 2;
-    align-self: center;
-    font-size: 13px;
-  }
-
-  .log-event,
   .log-who,
-  .log-open {
-    grid-column: 1 / -1;
-  }
-
-  .log-who {
-    min-width: 0;
-    max-width: none;
+  .log-where,
+  .log-when {
     font-size: 13px;
   }
 
-  .log-who::before {
+  .log-who::before,
+  .log-where::before {
     content: attr(data-label) ": ";
+    font-weight: 400;
+    color: var(--muted);
   }
 
-  .log-open {
-    text-align: left;
+  .log-when time {
+    flex-direction: row;
+    gap: 6px;
   }
 
-  .log-open:empty {
-    display: none;
+  .log-table tbody tr.log--open {
+    border-bottom: 0;
+  }
+
+  .log-table tbody tr.log-details-row {
+    display: block;
+    padding: 0 12px 14px;
   }
 }
 
@@ -1431,14 +1569,13 @@ button:not(:disabled):hover,
   transform: translateY(-2px);
 }
 
-button:not(.ghost, .danger, .chip, .icon-btn, .scrim):not(:disabled):hover,
+button:not(.ghost, .danger, .icon-btn, .scrim):not(:disabled):hover,
 .button:not(.ghost):hover {
   box-shadow: 0 14px 26px -10px color-mix(in srgb, var(--primary) 70%, transparent);
 }
 
 .ghost:not(:disabled):hover,
 .danger:not(:disabled):hover,
-.chip:hover,
 .icon-btn:hover {
   box-shadow: var(--hover-shadow);
 }
@@ -1451,8 +1588,7 @@ button:not(:disabled):active,
 
 /* A light sweeps across the main buttons on hover. */
 button[type="submit"]::after,
-.button:not(.ghost)::after,
-.chip[aria-pressed="true"]::after {
+.button:not(.ghost)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1469,8 +1605,7 @@ button[type="submit"]::after,
 }
 
 button[type="submit"]:not(:disabled):hover::after,
-.button:not(.ghost):hover::after,
-.chip[aria-pressed="true"]:hover::after {
+.button:not(.ghost):hover::after {
   transform: translateX(120%);
 }
 
@@ -1488,7 +1623,6 @@ button[type="submit"]:not(:disabled):hover::after,
 }
 
 .icon-btn svg,
-.chip svg,
 .ghost svg {
   transition: transform 0.25s ease;
 }
