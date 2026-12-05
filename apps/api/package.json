@@ -1,0 +1,30 @@
+{
+  "name": "@medlib/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:seed:local": "node scripts/seed-sql.mjs && wrangler d1 execute DB --local --file .wrangler/seed.sql",
+    "db:migrate:dev": "node scripts/wrangler-config.mjs dev && wrangler d1 migrations apply DB --remote --config wrangler.dev.json",
+    "db:migrate:prod": "node scripts/wrangler-config.mjs production && wrangler d1 migrations apply DB --remote --config wrangler.production.json",
+    "db:seed:dev": "node scripts/wrangler-config.mjs dev && node scripts/seed-sql.mjs && wrangler d1 execute DB --remote --config wrangler.dev.json --file .wrangler/seed.sql",
+    "db:seed:prod": "node scripts/wrangler-config.mjs production && node scripts/seed-sql.mjs && wrangler d1 execute DB --remote --config wrangler.production.json --file .wrangler/seed.sql",
+    "deploy:dev": "node scripts/wrangler-config.mjs dev && wrangler deploy --config wrangler.dev.json",
+    "deploy:prod": "node scripts/wrangler-config.mjs production && wrangler deploy --config wrangler.production.json"
+  },
+  "dependencies": {
+    "@medlib/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.0",
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "@types/node": "^26.6.11",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.169.0"
+  }
+}

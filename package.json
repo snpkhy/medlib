@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --filter @medlib/bot dev",
     "dev:miniapp": "pnpm --filter @medlib/miniapp dev",
+    "dev:api": "pnpm --filter @medlib/api dev",
     "build:miniapp": "pnpm --filter @medlib/miniapp build",
     "deploy:miniapp": "pnpm --filter @medlib/miniapp run deploy",
     "test": "pnpm -r test",

@@ -1,0 +1,25 @@
+# Content API: subjects, topics, questions and mock exams in D1, read by the study app and
+# edited through the admin app.
+#
+# This file is for local development and tests only. Deploys and remote migrations use a config
+# written by scripts/wrangler-config.mjs from environment variables (see .env.example), so the
+# database IDs never live in git.
+
+name = "medlib-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[dev]
+port = 8788 # the bot uses 8787
+
+[vars]
+# Cloudflare Access for the admin routes; empty = admin routes answer 503.
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "medlib-content-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
