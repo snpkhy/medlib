@@ -21,7 +21,7 @@ export function AtlasModel({ id }: { id: string }) {
   if (models.error || parts.error) {
     return (
       <>
-        <Header title={t.lab.atlas} parent="/lab" />
+        <Header title={t.lab.atlas} parent="/lab/atlas" />
         <ErrorState
           onRetry={() => {
             models.reload();
@@ -34,7 +34,7 @@ export function AtlasModel({ id }: { id: string }) {
   if (models.data && !meta) {
     return (
       <>
-        <Header title={t.lab.atlas} parent="/lab" />
+        <Header title={t.lab.atlas} parent="/lab/atlas" />
         <ErrorState text={t.common.notFound} />
       </>
     );
@@ -42,7 +42,7 @@ export function AtlasModel({ id }: { id: string }) {
 
   return (
     <>
-      <Header title={meta ? loc(meta.title, lang) : t.lab.atlas} parent="/lab" />
+      <Header title={meta ? loc(meta.title, lang) : t.lab.atlas} parent="/lab/atlas" />
       {meta && parts.data ? <ModelView key={id} meta={meta} parts={parts.data} /> : <Loading />}
     </>
   );

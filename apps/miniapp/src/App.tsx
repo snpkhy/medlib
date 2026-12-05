@@ -3,6 +3,7 @@ import { activeTab, TabBar } from "./components/TabBar";
 import { ErrorState, Loading } from "./components/ui";
 import { loadCatalog } from "./lib/data";
 import { resolveLang } from "./lib/i18n";
+import { labParent } from "./lib/lab";
 import { parseLessonPath, topicEntry } from "./lib/lesson";
 import type { State } from "./lib/progress";
 import { up, useRoute } from "./lib/router";
@@ -16,7 +17,7 @@ import { Calc } from "./screens/Calc";
 import { Ecg } from "./screens/Ecg";
 import { Home } from "./screens/Home";
 import { Krok } from "./screens/Krok";
-import { ExternalList, ExternalModel, Lab } from "./screens/Lab";
+import { AtlasList, CalcList, ExternalList, ExternalModel, Lab } from "./screens/Lab";
 import { Lesson } from "./screens/Lesson";
 import { Profile } from "./screens/Profile";
 import { Quiz } from "./screens/Quiz";
@@ -27,7 +28,8 @@ export function parentOf(route: string): string | null {
   if (route === "/quiz") return "/";
   const lesson = parseLessonPath(route);
   if (lesson) return `/subjects/${lesson.subjectId}`;
-  if (route.startsWith("/lab/ext/")) return "/lab/ext";
+  const lab = labParent(route);
+  if (lab) return lab;
   const tab = activeTab(route);
   return tab !== "/" && route !== tab ? tab : null;
 }
@@ -79,6 +81,8 @@ function withCatalog(route: string, catalog: Catalog, state: State): ReactNode {
 /** Lab screens work without the question catalog. */
 function labScreen(route: string): ReactNode | null {
   if (route === "/lab") return <Lab />;
+  if (route === "/lab/atlas") return <AtlasList />;
+  if (route === "/lab/calc") return <CalcList />;
   if (route === "/lab/ext") return <ExternalList />;
   if (route === "/lab/ecg") return <Ecg />;
   if (route.startsWith("/lab/ext/")) return <ExternalModel id={route.slice("/lab/ext/".length)} />;
