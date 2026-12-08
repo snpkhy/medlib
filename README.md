@@ -140,18 +140,20 @@ Logs: `pnpm --filter @medlib/bot exec wrangler tail --env dev`.
 A static web app. The same build opens as a **Telegram Mini App** (from a button in the bot) and
 as a **normal website** in any browser. Ukrainian and English, light and dark theme.
 
-| Tab            | What it does                                                                       |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Головна / Home | Continue a session, today's stats, spaced repetition, work on mistakes             |
-| Предмети       | Subjects → topics → a lesson, then a test with explanations after each answer      |
-| КРОК / STEP    | Timed mock exams STEP 1 and STEP 2 (1 min per question), results only at the end   |
-| Лабораторія    | 3D atlas (tap a structure to see its Latin and local name) and medical calculators |
-| Профіль        | Statistics, language, theme, reset                                                 |
+| Tab            | What it does                                                                     |
+| -------------- | -------------------------------------------------------------------------------- |
+| Головна / Home | Continue a session, today's stats, spaced repetition, work on mistakes           |
+| Предмети       | Subjects → topics → a lesson, then a test with explanations after each answer    |
+| КРОК / STEP    | Timed mock exams STEP 1 and STEP 2 (1 min per question), results only at the end |
+| Лабораторія    | A menu of three tools: ECG simulator, 3D atlas, medical calculators              |
+| Профіль        | Statistics, language, theme, reset                                               |
 
 - A topic can have a lesson: study text with headings, lists, notes, links and pictures that an
   editor writes in the admin. On the website such a topic opens the lesson first; at its end
   "Я прочитав(ла), до тесту" marks it read (kept in `localStorage`) and starts the test. A topic
   without a lesson, and every topic in the Mini App, opens the test right away.
+- The 3D atlas is split into bones, joints and muscles (`src/lib/atlas.ts`); tap a structure on a
+  model to see its Latin and local name.
 - Progress is stored in `localStorage` on the device. Sign-in (Telegram / Google) and syncing
   between devices are **not built yet**; they need a server API.
 - Questions are in Ukrainian; English exists only where the source had a translation.

@@ -184,7 +184,7 @@ export function Calc({ id }: { id: string }) {
   if (!(CALCULATORS as readonly string[]).includes(id)) {
     return (
       <>
-        <Header title={t.lab.calculators} parent="/lab" />
+        <Header title={t.lab.calculators} parent="/lab/calc" />
         <ErrorState text={t.common.notFound} />
       </>
     );
@@ -201,7 +201,7 @@ export function Calc({ id }: { id: string }) {
 
   return (
     <>
-      <Header title={text.title} parent="/lab" />
+      <Header title={text.title} parent="/lab/calc" />
       <p className="note">{text.formula}</p>
       <div className="stack" key={calc}>
         {forms[calc]}
