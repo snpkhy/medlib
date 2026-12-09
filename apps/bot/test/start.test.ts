@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createBot } from "../src/bot";
 import { parseConfig } from "../src/env";
+import { texts } from "../src/texts";
 
 async function sendStart(miniAppUrl: string) {
   const bot = createBot(
@@ -59,7 +60,7 @@ describe("/start", () => {
   it("does not mention the app when there is no button to open it", async () => {
     const reply = await sendStart("");
 
-    expect(reply?.text).not.toContain("застосунку");
+    expect(reply?.text).toBe(texts.start);
     expect(JSON.stringify(reply?.reply_markup)).not.toContain("web_app");
   });
 });
