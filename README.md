@@ -286,7 +286,8 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
   HMAC-SHA256("WebAppData", `BOT_TOKEN`), compared in constant time) and refuses data older than 24
   hours or forged with 401. The body of `PUT` is the whole state as JSON, at most 1 MB; the API
   checks its outline (`v`, `q`, `days`, `session`, `theme`, `lang`, `exams`, `read`) and keeps
-  other top-level fields as they are. Answers are never cached. `BOT_TOKEN` is a Worker secret
+  other top-level fields as they are. `PUT` has no version check: the last write wins, so the
+  app reads and merges the saved state before it writes. Answers are never cached. `BOT_TOKEN` is a Worker secret
   (`wrangler secret put BOT_TOKEN`, see `.env.example`); without it these routes answer 503.
   Browsers may call them only from the origins in `APP_ORIGINS`.
 
