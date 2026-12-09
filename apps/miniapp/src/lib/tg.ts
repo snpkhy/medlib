@@ -18,6 +18,7 @@ interface TgWebApp {
   setBackgroundColor(color: string): void;
   setBottomBarColor(color: string): void;
   disableVerticalSwipes(): void;
+  openLink(url: string): void;
   onEvent(event: string, cb: () => void): void;
   offEvent(event: string, cb: () => void): void;
   BackButton: {
@@ -109,3 +110,17 @@ export const haptic = {
     if (tg?.isVersionAtLeast("6.1")) safely(() => tg.HapticFeedback.selectionChanged());
   },
 };
+
+/**
+ * Opens a web link in the phone's browser, keeping the Mini App open. False when the page has
+ * to open it itself: on the website, or when the client refuses.
+ */
+export function tgOpenLink(url: string): boolean {
+  if (!tg) return false;
+  try {
+    tg.openLink(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
