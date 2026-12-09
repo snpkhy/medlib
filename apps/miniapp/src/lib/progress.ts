@@ -64,6 +64,8 @@ export interface State {
   theme: Theme;
   /** null = not chosen yet, use the default. */
   lang: Lang | null;
+  /** When theme or language were last chosen (ms epoch); missing = never dated. */
+  prefsAt?: number;
   /** Latest mock exams, newest first. */
   exams: ExamResult[];
   /** Topics whose lesson was read on the website, as "<subjectId>/<topicId>". */
@@ -78,7 +80,7 @@ export const SESSION_LIMIT = 30;
 export const EXAM_SIZES = [30, 75, 150] as const;
 /** KROK-style pace: one minute per question. */
 export const EXAM_MS_PER_QUESTION = 60_000;
-const EXAM_HISTORY = 10;
+export const EXAM_HISTORY = 10;
 
 export function emptyState(): State {
   return { v: 1, q: {}, days: {}, session: null, theme: "auto", lang: null, exams: [], read: [] };
@@ -89,6 +91,22 @@ export function dayKey(ts: number): string {
   const d = new Date(ts);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Dates the choice, so that the later one wins when two devices are merged. */
+export function setPrefs(
+  state: State,
+  prefs: Partial<Pick<State, "theme" | "lang">>,
+  now: number,
+): State {
+  const next = { ...state, ...prefs };
+  if (next.theme === state.theme && next.lang === state.lang) return state;
+  return { ...next, prefsAt: now };
+}
+
+/** Forgets answers, tests and read lessons; theme and language stay. */
+export function resetProgress({ theme, lang, prefsAt }: State): State {
+  return { ...emptyState(), theme, lang, ...(prefsAt ? { prefsAt } : {}) };
 }
 
 export function recordAnswer(
@@ -327,6 +345,7 @@ export function parseState(raw: string | null): State {
     // Progress saved before lessons existed has no list of read lessons.
     if (!Array.isArray(state.read)) state.read = [];
     state.read = state.read.filter((key): key is string => typeof key === "string");
+    if (!Number.isFinite(state.prefsAt)) delete state.prefsAt;
     // Sessions saved by an older version had a plain-string title.
     if (state.session && typeof state.session.title === "string") {
       state.session = { ...state.session, title: { uk: state.session.title } };
