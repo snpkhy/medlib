@@ -66,7 +66,10 @@ export interface State {
   lang: Lang | null;
   /** When theme or language were last chosen (ms epoch); missing = never dated. */
   prefsAt?: number;
-  /** The latest reset applied to this progress (ms epoch, server time); missing = none. */
+  /**
+   * The latest reset applied to this progress (ms epoch): when the user made it, at most the
+   * server's time when it arrived; missing = none.
+   */
   resetAt?: number;
   /** Latest mock exams, newest first. */
   exams: ExamResult[];

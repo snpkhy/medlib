@@ -28,6 +28,7 @@ import {
   getProgress,
   MAX_PROGRESS_BYTES,
   parseProgress,
+  parseReset,
   putProgress,
   resetProgress,
 } from "./progress";
@@ -306,7 +307,8 @@ function withCors(response: Response, request: Request, origins: string[]): Resp
 
 /**
  * `/v1/me/progress`: the saved progress of the Telegram user whose signed init data comes in
- * `Authorization: tma <initData>`. GET reads it, PUT replaces it, DELETE resets it.
+ * `Authorization: tma <initData>`. GET reads it, PUT replaces it, DELETE resets it
+ * (body `{ resetAt }`, the time of the reset in ms; without a body, now).
  */
 async function handleMe(
   request: Request,
@@ -328,7 +330,10 @@ async function handleMe(
 
   if (method === "GET") return json(await getProgress(env.DB, user.id), noStore);
   if (method === "DELETE") {
-    return json({ ok: true, resetAt: await resetProgress(env.DB, user.id, now) }, noStore);
+    const reset = request.body ? await readBody(request, parseReset) : { value: undefined };
+    if ("response" in reset) return reset.response;
+    const resetAt = await resetProgress(env.DB, user.id, now, reset.value?.resetAt);
+    return json({ ok: true, resetAt }, noStore);
   }
   const input = await readBody(request, parseProgress, MAX_PROGRESS_BYTES);
   if ("response" in input) return input.response;

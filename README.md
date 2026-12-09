@@ -285,7 +285,9 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
   the Worker checks the HMAC-SHA256 signature with the bot token (secret key
   HMAC-SHA256("WebAppData", `BOT_TOKEN`), compared in constant time) and refuses data older than 24
   hours or forged with 401. `GET` answers `state` and `updatedAt` as null when nothing is saved.
-  `DELETE` clears the state, keeps the time as `resetAt` (ISO 8601, null before the first reset) and
+  `DELETE` clears the state and keeps the time of the reset as `resetAt` (ISO 8601, null before the
+  first reset). The app sends that time as `{"resetAt": <ms>}`, since an offline reset arrives
+  late; the API takes it, at most its own time, and takes its own time when there is no body. It
   answers 200 even when nothing was saved. The body of `PUT` is the whole state as JSON, at most 1 MB; the API
   checks its outline (`v`, `q`, `days`, `session`, `theme`, `lang`, `exams`, `read`) and keeps
   other top-level fields as they are. Answers are never cached. `BOT_TOKEN` is a Worker secret
@@ -297,7 +299,7 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
   `localStorage` and tries again later. The merge (`lib/merge.ts`) keeps the later answer to each
   question, unites days, mock exams and read lessons, and takes theme and language from the device
   that chose them last. An unfinished test stays on its device. Resetting progress also clears the
-  saved state; made offline, the reset is sent before the next read. Another device that sees a
+  saved state; made offline, the reset is sent before the next read, with the time it was made. Another device that sees a
   `resetAt` it has not applied yet first drops what it recorded before that time (answers, days,
   mock exams, read lessons, unfinished test), keeps theme and language, and remembers the time in
   `State.resetAt`. The same filter runs on the fetched state, so old progress saved again by a

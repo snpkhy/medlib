@@ -22,7 +22,12 @@ const auth = (id: number, age?: number) => ({ authorization: `tma ${initDataFor(
 const get = (id: number) => call(key, PATH, { headers: auth(id) });
 const put = (id: number, body: unknown) =>
   call(key, PATH, { method: "PUT", headers: auth(id), body: JSON.stringify(body) });
-const reset = (id: number) => call(key, PATH, { method: "DELETE", headers: auth(id) });
+const reset = (id: number, body?: unknown) =>
+  call(key, PATH, {
+    method: "DELETE",
+    headers: auth(id),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
 const stored = (id: number) =>
   env.DB.prepare("SELECT state FROM progress WHERE user_id = ?")
     .bind(id)
@@ -101,6 +106,26 @@ describe("/v1/me/progress", () => {
     expect((await reset(610)).status).toBe(200);
     expect(await (await get(610)).json()).toEqual({ state: null, updatedAt: null, resetAt });
     expect((await reset(610)).status).toBe(200);
+  });
+
+  it("takes the reset time from the app, so answers given after it while offline stay", async () => {
+    const at = (NOW - 3600) * 1000;
+    const resetAt = new Date(at).toISOString();
+    const res = await reset(612, { resetAt: at });
+    expect(await res.json()).toEqual({ ok: true, resetAt });
+    expect(await (await get(612)).json()).toEqual({ state: null, updatedAt: null, resetAt });
+  });
+
+  it("never takes a reset time later than now", async () => {
+    const res = await reset(613, { resetAt: (NOW + 3600) * 1000 });
+    expect(await res.json()).toEqual({ ok: true, resetAt: new Date(NOW * 1000).toISOString() });
+  });
+
+  it("refuses a reset time that is not a time and writes nothing", async () => {
+    for (const body of [{ resetAt: "soon" }, { resetAt: -1 }, { resetAt: 1.5 }, [], null]) {
+      expect((await reset(614, body)).status).toBe(400);
+    }
+    expect(await stored(614)).toBeNull();
   });
 
   it("keeps the reset time when progress is saved again", async () => {

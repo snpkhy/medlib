@@ -16,8 +16,8 @@ export interface SyncDeps {
   get(): State;
   /** Takes over a merged state; must not report it back through `changed`. */
   replace(state: State): void;
-  /** Whether a reset still has to reach the server; kept across app restarts. */
-  resetPending: { get(): boolean; set(pending: boolean): void };
+  /** When the user made a reset that still has to reach the server (ms); kept across restarts. */
+  resetPending: { get(): number | null; set(at: number | null): void };
 }
 
 export interface Sync {
@@ -25,8 +25,8 @@ export interface Sync {
   start(): Promise<void>;
   /** The local progress changed: save it after a short quiet time. */
   changed(): void;
-  /** The progress was reset: clear the server's copy, so the merge cannot bring it back. */
-  reset(): Promise<void>;
+  /** The progress was reset at `at` (ms): clear the server's copy, so the merge cannot bring it back. */
+  reset(at: number): Promise<void>;
   /** Saves a waiting change at once. */
   flush(): Promise<void>;
 }
@@ -49,14 +49,17 @@ export function createSync(deps: SyncDeps): Sync {
 
   async function exchange(): Promise<void> {
     const seen = resets;
-    if (deps.resetPending.get()) {
-      const res = await request("DELETE");
+    const pending = deps.resetPending.get();
+    if (pending !== null) {
+      const res = await request("DELETE", JSON.stringify({ resetAt: pending }));
       if (!res.ok) return;
-      const { resetAt } = (await res.json()) as { resetAt: string };
+      const { resetAt } = (await res.json()) as { resetAt?: unknown };
       if (seen !== resets) return;
-      deps.resetPending.set(false);
+      deps.resetPending.set(null);
+      // The server may move the time back to its own clock; an older API answers no time.
+      const saved = typeof resetAt === "string" ? Date.parse(resetAt) : Number.NaN;
       // This device cleared its progress when asked to; what it holds now is newer.
-      deps.replace({ ...deps.get(), resetAt: Date.parse(resetAt) });
+      deps.replace({ ...deps.get(), resetAt: Number.isFinite(saved) ? saved : pending });
     }
     const res = await request("GET");
     if (!res.ok) return;
@@ -99,9 +102,9 @@ export function createSync(deps: SyncDeps): Sync {
         void run();
       }, SAVE_DELAY_MS);
     },
-    reset() {
+    reset(at) {
       resets++;
-      deps.resetPending.set(true);
+      deps.resetPending.set(at);
       cancelWaiting();
       return run();
     },

@@ -81,9 +81,30 @@ export async function putProgress(
   return updatedAt;
 }
 
-/** Clears the user's saved state and remembers when; answers that time. */
-export async function resetProgress(db: D1Database, userId: number, now: number): Promise<string> {
-  const resetAt = new Date(now * 1000).toISOString();
+/**
+ * The body of a reset: `resetAt` is when the user reset, in ms since the epoch. The app may send
+ * it long after, from offline, and answers given in between must stay.
+ */
+export function parseReset(body: unknown): Parsed<{ resetAt: number }> {
+  if (!isRecord(body)) return { ok: false, error: "reset must be an object" };
+  const { resetAt } = body;
+  if (!(typeof resetAt === "number" && Number.isSafeInteger(resetAt) && resetAt >= 0)) {
+    return { ok: false, error: "resetAt must be a time in ms" };
+  }
+  return { ok: true, value: { resetAt } };
+}
+
+/**
+ * Clears the user's saved state and remembers when it was reset: at `at` (ms) as the app says,
+ * but never later than now; answers that time.
+ */
+export async function resetProgress(
+  db: D1Database,
+  userId: number,
+  now: number,
+  at = now * 1000,
+): Promise<string> {
+  const resetAt = new Date(Math.min(at, now * 1000)).toISOString();
   await db
     .prepare(
       `INSERT INTO progress (user_id, state, updated_at, reset_at) VALUES (?, 'null', ?, ?)
