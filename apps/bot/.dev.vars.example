@@ -1,3 +1,6 @@
 # Copy to .dev.vars for `wrangler dev`. Use the DEV bot token only.
 BOT_TOKEN=123456:ABC-your-dev-bot-token
 WEBHOOK_SECRET=some-long-random-string
+# These override wrangler.toml for local runs (see README, "Local development").
+CHANNEL_ID=-1000000000000
+MINIAPP_URL=

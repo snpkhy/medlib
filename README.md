@@ -127,13 +127,49 @@ docker compose up --build    # first start builds the image; later just `docker 
 
 ### Local development
 
-```sh
-pnpm dev                                          # wrangler dev on :8787
-cloudflared tunnel --url http://localhost:8787    # in another terminal
-cd apps/bot && BOT_TOKEN=<dev token> WEBHOOK_SECRET=<dev secret> pnpm set-webhook https://<tunnel>.trycloudflare.com
-```
+Test the bot and the study app together in Telegram on your machine. Use the **dev** bot only.
+Telegram opens a Mini App only over HTTPS and sends webhooks only to a public address, so both
+need a [`cloudflared`](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) quick
+tunnel (`brew install cloudflared`; no Cloudflare account needed).
 
-Logs: `pnpm --filter @medlib/bot exec wrangler tail --env dev`.
+1. Copy `apps/bot/.dev.vars.example` to `apps/bot/.dev.vars`. Set the dev bot's `BOT_TOKEN`, a
+   `WEBHOOK_SECRET` and `CHANNEL_ID`. Values here override `wrangler.toml` for `pnpm dev`.
+   Without a numeric `CHANNEL_ID` the `-100XXXXXXXXXX` placeholder applies and the webhook
+   answers 500.
+2. Apply the migrations with `pnpm db:migrate:local`.
+3. Start the study app and its tunnel, each in its own terminal:
+
+   ```sh
+   pnpm dev:miniapp   # :5173
+   cloudflared tunnel --url http://localhost:5173 --http-host-header localhost:5173
+   ```
+
+   Vite refuses requests for a host it does not know, hence `--http-host-header`. Leave
+   `VITE_CONTENT_API` unset: a phone cannot reach an API on your `localhost`.
+4. Put the app tunnel's `https://….trycloudflare.com` address into `MINIAPP_URL` in `.dev.vars`.
+5. Start the bot and its tunnel, each in its own terminal:
+
+   ```sh
+   pnpm dev           # :8787
+   cloudflared tunnel --url http://localhost:8787
+   ```
+
+6. Register the webhook (with the **bot** tunnel's address), the commands and the menu button. The
+   subshell reads the values from `.dev.vars`, so the token stays out of your shell history:
+
+   ```sh
+   cd apps/bot
+   (set -a; . ./.dev.vars; pnpm set-webhook https://<bot-tunnel>.trycloudflare.com && pnpm set-commands)
+   ```
+
+7. Send `/start` to the dev bot. The **🧪 Тести** button and the menu button next to the message
+   field both open the app.
+
+A quick tunnel gets a new address on every start. After a restart update `MINIAPP_URL`, restart
+`pnpm dev` and repeat step 6. Anyone who has the address can reach your machine's dev server while
+the tunnel runs, so stop the tunnels when you are done.
+
+Logs of the deployed dev Worker: `pnpm --filter @medlib/bot exec wrangler tail --env dev`.
 
 ## Study app (`apps/miniapp`)
 
@@ -215,8 +251,10 @@ node apps/miniapp/scripts/import-medquiz.mjs path/to/index.html anatomy
 1. `pnpm deploy:miniapp` — builds and uploads to Cloudflare Pages (project `medlib-miniapp`,
    created on the first run). Note the `https://….pages.dev` URL.
 2. Put that URL into `MINIAPP_URL` in `apps/bot/wrangler.toml` for the environment and redeploy the
-   bot: `/start` then shows a **🧪 Тести** button that opens the app inside Telegram.
-3. Optional: `MINIAPP_URL=<url> pnpm set-commands` (in `apps/bot`) also sets the chat menu button.
+   bot: `/start` then says what is in the app and shows a **🧪 Тести** button that opens it inside
+   Telegram.
+3. Set the chat menu button to open the app too (in `apps/bot`):
+   `BOT_TOKEN=<token> ADMIN_IDS=<ids> MINIAPP_URL=<url> pnpm set-commands`.
 
 ## Content API (`apps/api`)
 
