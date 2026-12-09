@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   hasRead,
   lessonKey,
@@ -10,13 +10,23 @@ import {
 import { emptyState, parseState } from "../src/lib/progress";
 
 describe("topicEntry", () => {
-  it("opens the lesson first on the website when the topic has one", () => {
-    expect(topicEntry(false, { lesson: true })).toBe("lesson");
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens the lesson first when the topic has one", () => {
+    expect(topicEntry({ lesson: true })).toBe("lesson");
   });
 
-  it("opens the test right away without a lesson, and always in Telegram", () => {
-    expect(topicEntry(false, {})).toBe("test");
-    expect(topicEntry(true, { lesson: true })).toBe("test");
+  it("opens the test right away without a lesson", () => {
+    expect(topicEntry({})).toBe("test");
+  });
+
+  it("opens the lesson first in the Telegram Mini App too", async () => {
+    vi.resetModules();
+    vi.stubGlobal("window", { Telegram: { WebApp: { initData: "x" } } });
+    const tg = await import("../src/lib/tg");
+    const lesson = await import("../src/lib/lesson");
+    expect(tg.inTelegram).toBe(true);
+    expect(lesson.topicEntry({ lesson: true })).toBe("lesson");
   });
 });
 

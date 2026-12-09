@@ -1,7 +1,7 @@
 /**
- * Topic lessons on the website: an editor writes a lesson in the admin, a student reads it and
- * only then takes the topic's test. A topic without a lesson, and every topic in the Telegram
- * Mini App, opens its test right away.
+ * Topic lessons: an editor writes a lesson in the admin, a student reads it and only then takes
+ * the topic's test, on the website and in the Telegram Mini App alike. A topic without a lesson
+ * opens its test right away.
  */
 import type { State } from "./progress";
 import type { TopicMeta } from "./types";
@@ -9,8 +9,8 @@ import type { TopicMeta } from "./types";
 /** What tapping a topic opens. */
 export type TopicEntry = "lesson" | "test";
 
-export function topicEntry(inTelegram: boolean, topic: Pick<TopicMeta, "lesson">): TopicEntry {
-  return !inTelegram && topic.lesson ? "lesson" : "test";
+export function topicEntry(topic: Pick<TopicMeta, "lesson">): TopicEntry {
+  return topic.lesson ? "lesson" : "test";
 }
 
 export function lessonPath(subjectId: string, topicId: string): string {

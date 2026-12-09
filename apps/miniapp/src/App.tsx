@@ -8,7 +8,7 @@ import { parseLessonPath, topicEntry } from "./lib/lesson";
 import type { State } from "./lib/progress";
 import { up, useRoute } from "./lib/router";
 import { useAppState } from "./lib/store";
-import { inTelegram, onTgThemeChange, tgBackButton, tgSetColors } from "./lib/tg";
+import { onTgThemeChange, tgBackButton, tgSetColors } from "./lib/tg";
 import { BACKGROUND, resolveTheme } from "./lib/theme";
 import type { Catalog } from "./lib/types";
 import { useAsync } from "./lib/useAsync";
@@ -61,9 +61,9 @@ function withCatalog(route: string, catalog: Catalog, state: State): ReactNode {
   const lesson = parseLessonPath(route);
   if (lesson) {
     const subject = catalog.subjects.find((s) => s.id === lesson.subjectId);
-    // The Mini App and topics without a lesson have tests only: the link opens the topic list.
+    // A topic without a lesson has a test only: the link opens the topic list.
     const topic = subject?.topics.find((x) => x.id === lesson.topicId);
-    return topic && topicEntry(inTelegram, topic) === "lesson" ? (
+    return topic && topicEntry(topic) === "lesson" ? (
       <Lesson subject={subject} topicId={lesson.topicId} state={state} />
     ) : (
       <Subject subject={subject} state={state} />
