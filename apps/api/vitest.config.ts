@@ -19,6 +19,9 @@ export default defineConfig({
             DEV_EDITOR_EMAIL: "",
             // The signer of validClaims() is the owner, so most tests act as an admin.
             OWNER_EMAIL: "editor@example.com",
+            // A fake token: tests sign Telegram init data with it (test/helpers.ts).
+            BOT_TOKEN: "123456:test-bot-token",
+            APP_ORIGINS: "https://app.test",
             TEST_MIGRATIONS: migrations,
             // The real shipped data, to prove the seed + API return exactly the app's files.
             TEST_SEED: JSON.stringify(seedStatements()),

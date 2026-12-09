@@ -21,9 +21,17 @@ import {
 import { ACCESS_HEADER, type Editor, type LoadKeys, verifyAccessToken } from "./access";
 import { after, before, diff, type Fields } from "./changes";
 import * as content from "./content";
-import { type Config, type Env, parseConfig } from "./env";
+import { type Config, type Env, parseConfig, parseMeConfig } from "./env";
 import { listLogs, writeLog } from "./logs";
 import { serveImage, storeImage } from "./media";
+import {
+  deleteProgress,
+  getProgress,
+  MAX_PROGRESS_BYTES,
+  parseProgress,
+  putProgress,
+} from "./progress";
+import { verifyInitData } from "./telegram";
 import * as users from "./users";
 
 /** Public reads may be a minute stale; admin edits show up after that. */
@@ -277,6 +285,55 @@ async function handleLogs(request: Request, env: Env, caller: Caller): Promise<R
   return json(await listLogs(env.DB, { level, before }), noStore);
 }
 
+/** The scheme of the Authorization header that carries Telegram init data: `tma <initData>`. */
+const TMA_AUTH = /^tma (.+)$/i;
+
+/** Answers a `/v1/me/*` request from a listed origin of the study app with CORS headers. */
+function withCors(response: Response, request: Request, origins: string[]): Response {
+  const copy = new Response(response.body, response);
+  copy.headers.append("vary", "Origin");
+  const origin = request.headers.get("origin");
+  if (origin !== null && origins.includes(origin)) {
+    copy.headers.set("access-control-allow-origin", origin);
+    if (request.method === "OPTIONS") {
+      copy.headers.set("access-control-allow-methods", "GET, PUT, DELETE");
+      copy.headers.set("access-control-allow-headers", "authorization, content-type");
+      copy.headers.set("access-control-max-age", "86400");
+    }
+  }
+  return copy;
+}
+
+/**
+ * `/v1/me/progress`: the saved progress of the Telegram user whose signed init data comes in
+ * `Authorization: tma <initData>`. GET reads it, PUT replaces it, DELETE resets it.
+ */
+async function handleMe(
+  request: Request,
+  env: Env,
+  parts: string[],
+  now: number,
+): Promise<Response> {
+  if (!(parts.length === 1 && parts[0] === "progress")) return error(404, "not found");
+  const { method } = request;
+  if (method === "OPTIONS") return new Response(null, { status: 204 });
+  if (method !== "GET" && method !== "PUT" && method !== "DELETE") {
+    return error(405, "method not allowed");
+  }
+  const { botToken } = parseMeConfig(env);
+  if (!botToken) return error(503, "telegram sign-in is not configured");
+  const initData = TMA_AUTH.exec(request.headers.get("authorization") ?? "")?.[1];
+  const user = initData ? await verifyInitData(initData, botToken, now) : null;
+  if (!user) return error(401, "unauthorized");
+
+  if (method === "GET") return json(await getProgress(env.DB, user.id), noStore);
+  if (method === "DELETE") return done(await deleteProgress(env.DB, user.id), "progress");
+  const input = await readBody(request, parseProgress, MAX_PROGRESS_BYTES);
+  if ("response" in input) return input.response;
+  const updatedAt = await putProgress(env.DB, user.id, input.value, now);
+  return json({ ok: true, updatedAt }, noStore);
+}
+
 /** The reason in an error response, for the log. */
 async function reasonOf(response: Response): Promise<string | null> {
   try {
@@ -450,6 +507,10 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
       const response = await handleAdmin(request, env, parts.slice(2), caller, config.owner, note);
       await logAdminResult(env.DB, request, target, caller.email, response, note, trace);
       return response;
+    }
+    if (parts[1] === "me") {
+      const response = await handleMe(request, env, parts.slice(2), deps.now());
+      return withCors(response, request, parseMeConfig(env).origins);
     }
     return handlePublic(request, env, parts.slice(1));
   }

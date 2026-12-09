@@ -22,6 +22,10 @@ ACCESS_TEAM_DOMAIN = ""
 ACCESS_AUD = ""
 # Always an admin of the admin app; required with Access (see .env.example).
 OWNER_EMAIL = ""
+# Origins of the study app that may call /v1/me/* from a browser (comma-separated).
+APP_ORIGINS = "http://localhost:5173"
+# BOT_TOKEN for /v1/me/* is a secret: locally in .dev.vars (see .dev.vars.example), in a deploy
+# through `wrangler secret put`. Without it those routes answer 503.
 
 [[d1_databases]]
 binding = "DB"

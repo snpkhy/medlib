@@ -16,6 +16,10 @@ export interface Env {
   DEV_EDITOR_EMAIL?: string;
   /** Email of the owner: always an admin, so the admin can never lock everyone out. */
   OWNER_EMAIL?: string;
+  /** Token of the Telegram bot whose Mini App signs in to `/v1/me/*` (a Worker secret). */
+  BOT_TOKEN?: string;
+  /** Comma-separated origins of the study app that may call `/v1/me/*` from a browser. */
+  APP_ORIGINS?: string;
 }
 
 export interface AccessConfig {
@@ -62,4 +66,30 @@ export function parseConfig(env: Env): Config {
   }
   if (!owner) throw new Error("OWNER_EMAIL must be set together with Access");
   return { access: { teamDomain, aud }, devEditor: null, owner };
+}
+
+/** Settings of the `/v1/me/*` routes, used by the study app inside Telegram. */
+export interface MeConfig {
+  /** null when the bot token is not set: the routes then refuse every request. */
+  botToken: string | null;
+  /** Origins that get CORS headers; empty = none. */
+  origins: string[];
+}
+
+function parseOrigin(value: string): string {
+  const origin = value.trim().replace(/\/+$/, "");
+  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  if (!local && !/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)) {
+    throw new Error(`APP_ORIGINS must list https:// origins (or http://localhost), got "${value}"`);
+  }
+  return origin;
+}
+
+export function parseMeConfig(env: Env): MeConfig {
+  const botToken = (env.BOT_TOKEN ?? "").trim();
+  const origins = (env.APP_ORIGINS ?? "")
+    .split(",")
+    .filter((part) => part.trim() !== "")
+    .map(parseOrigin);
+  return { botToken: botToken === "" ? null : botToken, origins };
 }
