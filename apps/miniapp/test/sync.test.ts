@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { markRead } from "../src/lib/lesson";
 import { emptyState, recordAnswer, type State } from "../src/lib/progress";
 import { createSync, SAVE_DELAY_MS } from "../src/lib/sync";
 
@@ -12,6 +13,8 @@ function setup(server: unknown = null, local: State = emptyState()) {
     local,
     offline: false,
     pending: false,
+    resetAt: null as string | null,
+    now: T0 + 60_000,
     calls: [] as string[],
   };
   const sync = createSync({
@@ -23,11 +26,13 @@ function setup(server: unknown = null, local: State = emptyState()) {
       expect(url).toBe(URL);
       expect(new Headers(init.headers).get("authorization")).toBe("tma query_id=1&hash=abc");
       if (world.offline) throw new TypeError("offline");
-      if (method === "GET") return Response.json({ state: world.server, updatedAt: null });
+      if (method === "GET") {
+        return Response.json({ state: world.server, updatedAt: null, resetAt: world.resetAt });
+      }
       if (method === "DELETE") {
-        const status = world.server === null ? 404 : 200;
         world.server = null;
-        return Response.json({}, { status });
+        world.resetAt = new Date(world.now).toISOString();
+        return Response.json({ ok: true, resetAt: world.resetAt });
       }
       world.server = JSON.parse(String(init.body));
       return Response.json({ ok: true });
@@ -130,10 +135,11 @@ describe("progress sync", () => {
     expect(world.pending).toBe(false);
   });
 
-  it("treats a reset with nothing saved on the server as done", async () => {
+  it("marks its own reset as applied", async () => {
     const { world, sync } = setup();
     await sync.reset();
     expect(world.pending).toBe(false);
+    expect(world.local.resetAt).toBe(world.now);
   });
 
   it("remembers a reset made offline and applies it before reading again", async () => {
@@ -158,5 +164,42 @@ describe("progress sync", () => {
     await Promise.all([started, reset]);
     expect(world.local.q).toEqual({});
     expect((world.server as State).q).toEqual({});
+  });
+
+  it("drops progress older than a reset made on another device", async () => {
+    const { world, sync } = setup(null, answered("a"));
+    world.resetAt = new Date(T0 + 1000).toISOString();
+    await sync.start();
+    expect(world.local.q).toEqual({});
+    expect((world.server as State).q).toEqual({});
+  });
+
+  it("drops old progress that another device saved again after the reset", async () => {
+    const { world, sync } = setup(answered("a"));
+    world.resetAt = new Date(T0 + 1000).toISOString();
+    await sync.start();
+    expect(world.local.q).toEqual({});
+    expect((world.server as State).q).toEqual({});
+  });
+
+  it("applies a reset once, so later progress stays", async () => {
+    const { world, sync } = setup(null, answered("a"));
+    world.resetAt = new Date(T0 + 1000).toISOString();
+    await sync.start();
+    world.local = markRead(world.local, "s", "a");
+    await sync.start();
+    expect(world.local.read).toEqual(["s/a"]);
+    expect((world.server as State).read).toEqual(["s/a"]);
+  });
+
+  it("keeps the answers given after a reset made offline", async () => {
+    const { world, sync } = setup(answered("a"));
+    world.offline = true;
+    await sync.reset();
+    world.local = answered("b", T0 + 1000);
+    world.offline = false;
+    await sync.start();
+    expect(Object.keys(world.local.q)).toEqual(["b"]);
+    expect(Object.keys((world.server as State).q)).toEqual(["b"]);
   });
 });

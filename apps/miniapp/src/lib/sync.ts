@@ -3,7 +3,7 @@
  * merges it in, so one device never overwrites the answers of another. Any failure leaves the
  * local progress as it is; the next change or the next start tries again.
  */
-import { mergeState } from "./merge";
+import { applyReset, mergeState } from "./merge";
 import { parseState, type State } from "./progress";
 
 export const SAVE_DELAY_MS = 2000;
@@ -25,7 +25,7 @@ export interface Sync {
   start(): Promise<void>;
   /** The local progress changed: save it after a short quiet time. */
   changed(): void;
-  /** The progress was reset: delete the server's copy, so the merge cannot bring it back. */
+  /** The progress was reset: clear the server's copy, so the merge cannot bring it back. */
   reset(): Promise<void>;
   /** Saves a waiting change at once. */
   flush(): Promise<void>;
@@ -51,19 +51,27 @@ export function createSync(deps: SyncDeps): Sync {
     const seen = resets;
     if (deps.resetPending.get()) {
       const res = await request("DELETE");
-      // 404: there was nothing to delete.
-      if ((!res.ok && res.status !== 404) || seen !== resets) return;
+      if (!res.ok) return;
+      const { resetAt } = (await res.json()) as { resetAt: string };
+      if (seen !== resets) return;
       deps.resetPending.set(false);
+      // This device cleared its progress when asked to; what it holds now is newer.
+      deps.replace({ ...deps.get(), resetAt: Date.parse(resetAt) });
     }
     const res = await request("GET");
     if (!res.ok) return;
-    const { state } = (await res.json()) as { state: { v?: unknown } | null };
+    const { state, resetAt } = (await res.json()) as {
+      state: { v?: unknown } | null;
+      resetAt: string | null;
+    };
     if (seen !== resets) return;
-    if (state) {
-      // Saved by a newer version of the app: merging would throw away what this one cannot read.
-      if (state.v !== 1) return;
-      deps.replace(mergeState(deps.get(), parseState(JSON.stringify(state))));
-    }
+    // Saved by a newer version of the app: merging would throw away what this one cannot read.
+    if (state && state.v !== 1) return;
+    // A reset made on another device: the server's copy may have been saved again since, too.
+    const since = resetAt ? Date.parse(resetAt) : 0;
+    let next = applyReset(deps.get(), since);
+    if (state) next = mergeState(next, applyReset(parseState(JSON.stringify(state)), since));
+    if (next !== deps.get()) deps.replace(next);
     await request("PUT", JSON.stringify(deps.get()));
   }
 

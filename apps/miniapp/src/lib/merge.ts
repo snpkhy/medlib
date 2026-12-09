@@ -2,7 +2,7 @@
  * Joins the progress saved on this device with the one saved on the server, so that answers
  * given on any device survive.
  */
-import { EXAM_HISTORY, type ExamResult, type State } from "./progress";
+import { type DayStat, dayKey, EXAM_HISTORY, type ExamResult, type State } from "./progress";
 
 function mergeRecords<T>(
   local: Record<string, T>,
@@ -34,6 +34,33 @@ function mergePrefs(local: State, remote: State): Pick<State, "theme" | "lang" |
   }
   const { theme, lang, prefsAt } = mine > theirs ? local : remote;
   return { theme, lang, ...(prefsAt ? { prefsAt } : {}) };
+}
+
+/**
+ * Forgets what was recorded before a reset made at `resetAt`, unless that reset is applied
+ * already; theme and language stay. Read lessons carry no date, so all of them go.
+ */
+export function applyReset(state: State, resetAt: number): State {
+  if ((state.resetAt ?? 0) >= resetAt) return state;
+  const q = Object.fromEntries(Object.entries(state.q).filter(([, s]) => s.at >= resetAt));
+  const resetDay = dayKey(resetAt);
+  const days: Record<string, DayStat> = Object.fromEntries(
+    Object.entries(state.days).filter(([day]) => day > resetDay),
+  );
+  // Day totals have no time of day: count the day of the reset again from the answers kept.
+  const sameDay = Object.values(q).filter((s) => dayKey(s.at) === resetDay);
+  if (sameDay.length > 0) {
+    days[resetDay] = { n: sameDay.length, ok: sameDay.filter((s) => s.ok).length, ms: 0 };
+  }
+  return {
+    ...state,
+    q,
+    days,
+    session: state.session && state.session.startedAt >= resetAt ? state.session : null,
+    exams: state.exams.filter((e) => e.at >= resetAt),
+    read: [],
+    resetAt,
+  };
 }
 
 /**

@@ -49,15 +49,18 @@ export interface SavedProgress {
   state: ProgressState | null;
   /** When it was last saved, ISO 8601 in UTC; null when nothing is saved. */
   updatedAt: string | null;
+  /** When it was last reset, ISO 8601 in UTC; null when it never was. */
+  resetAt: string | null;
 }
 
 export async function getProgress(db: D1Database, userId: number): Promise<SavedProgress> {
   const row = await db
-    .prepare("SELECT state, updated_at FROM progress WHERE user_id = ?")
+    .prepare("SELECT state, updated_at, reset_at FROM progress WHERE user_id = ?")
     .bind(userId)
-    .first<{ state: string; updated_at: string }>();
-  if (!row) return { state: null, updatedAt: null };
-  return { state: JSON.parse(row.state) as ProgressState, updatedAt: row.updated_at };
+    .first<{ state: string; updated_at: string; reset_at: string | null }>();
+  if (!row) return { state: null, updatedAt: null, resetAt: null };
+  const state = JSON.parse(row.state) as ProgressState | null;
+  return { state, updatedAt: state ? row.updated_at : null, resetAt: row.reset_at };
 }
 
 /** Replaces the user's saved state; answers the time it was saved. */
@@ -78,8 +81,16 @@ export async function putProgress(
   return updatedAt;
 }
 
-/** Deletes the user's saved state; false when there was none. */
-export async function deleteProgress(db: D1Database, userId: number): Promise<boolean> {
-  const result = await db.prepare("DELETE FROM progress WHERE user_id = ?").bind(userId).run();
-  return result.meta.changes > 0;
+/** Clears the user's saved state and remembers when; answers that time. */
+export async function resetProgress(db: D1Database, userId: number, now: number): Promise<string> {
+  const resetAt = new Date(now * 1000).toISOString();
+  await db
+    .prepare(
+      `INSERT INTO progress (user_id, state, updated_at, reset_at) VALUES (?, 'null', ?, ?)
+       ON CONFLICT (user_id) DO UPDATE SET
+         state = excluded.state, updated_at = excluded.updated_at, reset_at = excluded.reset_at`,
+    )
+    .bind(userId, resetAt, resetAt)
+    .run();
+  return resetAt;
 }

@@ -25,11 +25,11 @@ import { type Config, type Env, parseConfig, parseMeConfig } from "./env";
 import { listLogs, writeLog } from "./logs";
 import { serveImage, storeImage } from "./media";
 import {
-  deleteProgress,
   getProgress,
   MAX_PROGRESS_BYTES,
   parseProgress,
   putProgress,
+  resetProgress,
 } from "./progress";
 import { verifyInitData } from "./telegram";
 import * as users from "./users";
@@ -327,7 +327,9 @@ async function handleMe(
   if (!user) return error(401, "unauthorized");
 
   if (method === "GET") return json(await getProgress(env.DB, user.id), noStore);
-  if (method === "DELETE") return done(await deleteProgress(env.DB, user.id), "progress");
+  if (method === "DELETE") {
+    return json({ ok: true, resetAt: await resetProgress(env.DB, user.id, now) }, noStore);
+  }
   const input = await readBody(request, parseProgress, MAX_PROGRESS_BYTES);
   if ("response" in input) return input.response;
   const updatedAt = await putProgress(env.DB, user.id, input.value, now);
