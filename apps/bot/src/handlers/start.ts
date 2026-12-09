@@ -7,8 +7,10 @@ export function registerStart(
   composer: Composer<ChatTypeContext<Context, "private">>,
   config: Config,
 ): void {
+  const welcome = config.miniAppUrl ? `${texts.start}\n\n${texts.startApp}` : texts.start;
+
   composer.command("start", (ctx) =>
-    ctx.reply(texts.start, { reply_markup: mainMenuKeyboard(config.miniAppUrl) }),
+    ctx.reply(welcome, { reply_markup: mainMenuKeyboard(config.miniAppUrl) }),
   );
 
   composer.command("help", (ctx) => ctx.reply(texts.help));
