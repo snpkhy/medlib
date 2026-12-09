@@ -311,6 +311,7 @@ function withCors(response: Response, request: Request, origins: string[]): Resp
 async function handleMe(
   request: Request,
   env: Env,
+  botToken: string | null,
   parts: string[],
   now: number,
 ): Promise<Response> {
@@ -320,7 +321,6 @@ async function handleMe(
   if (method !== "GET" && method !== "PUT" && method !== "DELETE") {
     return error(405, "method not allowed");
   }
-  const { botToken } = parseMeConfig(env);
   if (!botToken) return error(503, "telegram sign-in is not configured");
   const initData = TMA_AUTH.exec(request.headers.get("authorization") ?? "")?.[1];
   const user = initData ? await verifyInitData(initData, botToken, now) : null;
@@ -509,8 +509,9 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
       return response;
     }
     if (parts[1] === "me") {
-      const response = await handleMe(request, env, parts.slice(2), deps.now());
-      return withCors(response, request, parseMeConfig(env).origins);
+      const meConfig = parseMeConfig(env);
+      const response = await handleMe(request, env, meConfig.botToken, parts.slice(2), deps.now());
+      return withCors(response, request, meConfig.origins);
     }
     return handlePublic(request, env, parts.slice(1));
   }

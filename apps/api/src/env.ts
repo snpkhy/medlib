@@ -77,7 +77,7 @@ export interface MeConfig {
 }
 
 function parseOrigin(value: string): string {
-  const origin = value.trim().replace(/\/+$/, "");
+  const origin = value.trim().replace(/\/+$/, "").toLowerCase();
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   if (!local && !/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)) {
     throw new Error(`APP_ORIGINS must list https:// origins (or http://localhost), got "${value}"`);

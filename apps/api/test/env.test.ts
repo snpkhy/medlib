@@ -93,4 +93,10 @@ describe("parseMeConfig", () => {
       /APP_ORIGINS/,
     );
   });
+
+  it("lower-cases origins, as browsers send them", () => {
+    expect(parseMeConfig({ DB, APP_ORIGINS: "https://MedLib.Pages.dev" }).origins).toEqual([
+      "https://medlib.pages.dev",
+    ]);
+  });
 });
