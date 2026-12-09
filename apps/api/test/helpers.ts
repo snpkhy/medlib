@@ -1,5 +1,6 @@
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { createHmac } from "node:crypto";
 import { createHandler } from "../src/handler";
 
 export const TEAM = "https://medlib-test.cloudflareaccess.com";
@@ -87,4 +88,33 @@ export async function call(
   );
   await waitOnExecutionContext(ctx);
   return res;
+}
+
+/** The fake bot token the tests run with (vitest.config.ts); never a real one. */
+export const BOT_TOKEN = "123456:test-bot-token";
+
+/**
+ * Telegram Mini App init data signed the way Telegram signs it, with node:crypto so that the
+ * test does not reuse the code under test. `fields` are the raw values; `user` is a JSON string.
+ */
+export function signInitData(fields: Record<string, string>, botToken = BOT_TOKEN): string {
+  const check = Object.keys(fields)
+    .sort()
+    .map((k) => `${k}=${fields[k]}`)
+    .join("\n");
+  const secret = createHmac("sha256", "WebAppData").update(botToken).digest();
+  const hash = createHmac("sha256", secret).update(check).digest("hex");
+  return new URLSearchParams({ ...fields, hash }).toString();
+}
+
+/** Init data of Telegram user `id`, signed `age` seconds before {@link NOW}. */
+export function initDataFor(id: number, age = 60, botToken = BOT_TOKEN): string {
+  return signInitData(
+    {
+      auth_date: String(NOW - age),
+      query_id: "AAHdF6IQAAAAAN0XohDhrOrc",
+      user: JSON.stringify({ id, first_name: "Test", language_code: "uk" }),
+    },
+    botToken,
+  );
 }
