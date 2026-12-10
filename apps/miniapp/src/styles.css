@@ -1871,8 +1871,6 @@ button.row:not(:disabled):hover .row-icon,
   text-align: center;
 }
 
-/* ---------- narrow screens ---------- */
-
 /*
  * Phones and the Mini App are denser than the base sizes. The query is the exact opposite of the
  * wide one, so the side menu layout stays as it is.
@@ -1919,13 +1917,16 @@ button.row:not(:disabled):hover .row-icon,
 
   .hero,
   .card,
-  .question,
-  .part-card {
+  .question {
     padding: 16px;
     gap: 8px;
   }
 
-  .hero h3 {
+  .part-card {
+    gap: 8px;
+  }
+
+  .hero:where(:not(.result-card)) h3 {
     font-size: 18px;
   }
 
