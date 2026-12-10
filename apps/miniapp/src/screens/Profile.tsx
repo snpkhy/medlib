@@ -5,7 +5,7 @@ import { duration, percent } from "../lib/format";
 import { useT } from "../lib/i18n";
 import { type State, streak, tally, totals } from "../lib/progress";
 import { actions } from "../lib/store";
-import { inTelegram, tgUser } from "../lib/tg";
+import { displayName, inTelegram, tgUser } from "../lib/tg";
 import { resolveTheme } from "../lib/theme";
 import { type Catalog, subjectQids } from "../lib/types";
 
@@ -13,7 +13,7 @@ export function Profile({ catalog, state }: { catalog: Catalog; state: State }) 
   const { t, lang } = useT();
   const [confirmReset, setConfirmReset] = useState(false);
   const user = tgUser();
-  const name = user ? [user.first_name, user.last_name].filter(Boolean).join(" ") : t.profile.guest;
+  const name = displayName(user?.first_name, user?.last_name) ?? t.profile.guest;
   const all = tally(state, catalog.subjects.flatMap(subjectQids));
   const sum = totals(state);
   const days = streak(state, Date.now());

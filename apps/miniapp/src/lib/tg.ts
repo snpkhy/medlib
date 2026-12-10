@@ -67,6 +67,18 @@ export function tgUser(): TgUser | null {
   return tg?.initDataUnsafe.user ?? null;
 }
 
+/** Characters that draw nothing: spaces, controls, fillers, zero-width and the blank Braille cell. */
+const BLANK_NAME = /^[\p{White_Space}\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]*$/u;
+
+/**
+ * The name to show, from the parts that have something visible in them, or undefined when none
+ * has. Telegram accepts names made only of invisible characters.
+ */
+export function displayName(...parts: (string | undefined)[]): string | undefined {
+  const visible = parts.flatMap((part) => (part && !BLANK_NAME.test(part) ? [part.trim()] : []));
+  return visible.join(" ") || undefined;
+}
+
 export function tgColorScheme(): "light" | "dark" | null {
   return tg?.colorScheme ?? null;
 }
