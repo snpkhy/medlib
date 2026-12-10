@@ -42,7 +42,7 @@ function LessonBody({
     <>
       <Header title={loc(subject.name, lang)} parent={`/subjects/${subject.id}`} />
 
-      <section className="hero">
+      <section className="hero lesson-hero">
         <p className="eyebrow">{t.lesson.label}</p>
         <h3>{loc(topic.title, lang)}</h3>
         <p>{read ? t.lesson.readAgain : t.lesson.intro}</p>
