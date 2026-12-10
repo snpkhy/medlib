@@ -1887,7 +1887,12 @@ button.row:not(:disabled):hover .row-icon,
   }
 
   .app--tabs {
-    padding-bottom: calc(var(--tabbar-height) + var(--tabbar-offset) + env(safe-area-inset-bottom));
+    padding-bottom: calc(
+      var(--tabbar-height) +
+      var(--tabbar-offset) +
+      16px +
+      env(safe-area-inset-bottom)
+    );
   }
 
   .header {
@@ -1924,6 +1929,15 @@ button.row:not(:disabled):hover .row-icon,
 
   .part-card {
     gap: 8px;
+  }
+
+  /* These share an element with .hero or .card, whose phone gap would replace their own. */
+  .profile {
+    gap: 16px;
+  }
+
+  .ecg-controls {
+    gap: 12px 14px;
   }
 
   .hero:where(:not(.result-card)) h3 {
