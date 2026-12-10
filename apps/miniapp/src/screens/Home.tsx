@@ -23,7 +23,7 @@ import {
 } from "../lib/progress";
 import { navigate } from "../lib/router";
 import { actions } from "../lib/store";
-import { displayName, tgUser } from "../lib/tg";
+import { tgUser } from "../lib/tg";
 import { resolveTheme } from "../lib/theme";
 import { loc } from "../lib/types";
 
@@ -89,9 +89,7 @@ export function Home({ state }: { state: State }) {
           ) : (
             <section className="hero">
               <p className="eyebrow">{started ? t.home.nextLabel : t.home.startLabel}</p>
-              <h3>
-                {started ? t.home.nextTitle : t.home.firstTitle(displayName(tgUser()?.first_name))}
-              </h3>
+              <h3>{started ? t.home.nextTitle : t.home.firstTitle(tgUser()?.first_name)}</h3>
               <p>{started ? t.home.nextText : t.home.firstText}</p>
               <button
                 type="button"
