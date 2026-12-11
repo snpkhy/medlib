@@ -67,6 +67,11 @@ export function tgUser(): TgUser | null {
   return tg?.initDataUnsafe.user ?? null;
 }
 
+/** Telegram's signed proof of who opened the app, for the API; null outside Telegram. */
+export function tgInitData(): string | null {
+  return tg?.initData ?? null;
+}
+
 export function tgColorScheme(): "light" | "dark" | null {
   return tg?.colorScheme ?? null;
 }

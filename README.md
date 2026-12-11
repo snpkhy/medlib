@@ -290,6 +290,14 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
   app reads and merges the saved state before it writes. Answers are never cached. `BOT_TOKEN` is a Worker secret
   (`wrangler secret put BOT_TOKEN`, see `.env.example`); without it these routes answer 503.
   Browsers may call them only from the origins in `APP_ORIGINS`.
+- **Sync in the app.** Only in Telegram, and only in a build with `VITE_CONTENT_API`
+  (`apps/miniapp/src/lib/sync.ts`). On start, and two seconds after a change, the app reads the saved
+  state, merges it into the local one and saves the result; offline or on an error it goes on with
+  `localStorage` and tries again later. The merge (`lib/merge.ts`) keeps the later answer to each
+  question, unites days, mock exams and read lessons, and takes theme and language from the device
+  that chose them last. An unfinished test stays on its device. Resetting progress also deletes the
+  saved state; made offline, the deletion is sent before the next read. Another device that still
+  holds the old progress saves it again the next time it syncs.
 
 ### Local
 
