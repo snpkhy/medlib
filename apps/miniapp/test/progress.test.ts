@@ -15,8 +15,10 @@ import {
   optionOrder,
   parseState,
   recordAnswer,
+  resetProgress,
   type State,
   sessionScore,
+  setPrefs,
   streak,
   tally,
   timeLeft,
@@ -204,8 +206,54 @@ describe("parseState", () => {
     expect(s.theme).toBe("dark");
   });
 
+  it("loads progress saved before resets were dated, and drops a broken date", () => {
+    const old = recordAnswer(emptyState(), "a", true, T0);
+    expect(parseState(JSON.stringify(old))).toEqual(old);
+    expect(parseState(JSON.stringify({ ...old, resetAt: T0 }))).toEqual({ ...old, resetAt: T0 });
+    expect(parseState(JSON.stringify({ ...old, resetAt: "yesterday" }))).toEqual(old);
+  });
+
   it("round-trips", () => {
     const s = recordAnswer(emptyState(), "a", true, T0);
     expect(parseState(JSON.stringify(s))).toEqual(s);
+  });
+});
+
+describe("preferences", () => {
+  it("dates a change of theme or language", () => {
+    const dark = setPrefs(emptyState(), { theme: "dark" }, T0);
+    expect(dark).toMatchObject({ theme: "dark", prefsAt: T0 });
+    expect(setPrefs(dark, { lang: "en" }, T0 + 1)).toMatchObject({
+      theme: "dark",
+      lang: "en",
+      prefsAt: T0 + 1,
+    });
+  });
+
+  it("does not date a choice that changes nothing", () => {
+    const dark = setPrefs(emptyState(), { theme: "dark" }, T0);
+    expect(setPrefs(dark, { theme: "dark" }, T0 + 1)).toBe(dark);
+  });
+
+  it("a reset forgets the progress but keeps theme, language and their date", () => {
+    const used = recordAnswer(setPrefs(emptyState(), { theme: "dark" }, T0), "a", true, T0);
+    expect(resetProgress(used)).toEqual({ ...emptyState(), theme: "dark", prefsAt: T0 });
+  });
+
+  it("loads a state saved before preferences were dated", () => {
+    const previous = {
+      ...recordAnswer(emptyState(), "a", true, T0),
+      theme: "dark",
+      lang: "en",
+      read: ["s/a"],
+    };
+    const s = parseState(JSON.stringify(previous));
+    expect(s).toEqual(previous);
+    expect(s.prefsAt).toBeUndefined();
+  });
+
+  it("drops a broken preferences date", () => {
+    const s = parseState(JSON.stringify({ ...emptyState(), prefsAt: "yesterday" }));
+    expect(s.prefsAt).toBeUndefined();
   });
 });

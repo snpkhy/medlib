@@ -4,7 +4,7 @@ import { Header, SectionLabel, Segmented } from "../components/ui";
 import { duration, percent } from "../lib/format";
 import { useT } from "../lib/i18n";
 import { type State, streak, tally, totals } from "../lib/progress";
-import { actions } from "../lib/store";
+import { actions, progressSynced } from "../lib/store";
 import { inTelegram, tgUser } from "../lib/tg";
 import { resolveTheme } from "../lib/theme";
 import { type Catalog, subjectQids } from "../lib/types";
@@ -26,10 +26,16 @@ export function Profile({ catalog, state }: { catalog: Catalog; state: State }) 
         <span className="avatar">{name.slice(0, 1).toUpperCase()}</span>
         <div>
           <h3>{name}</h3>
-          <p>{inTelegram ? t.profile.telegramNote : t.profile.guestNote}</p>
+          <p>
+            {progressSynced
+              ? t.profile.syncedNote
+              : inTelegram
+                ? t.profile.telegramNote
+                : t.profile.guestNote}
+          </p>
         </div>
       </section>
-      <p className="note">{t.profile.loginSoon}</p>
+      {!progressSynced && <p className="note">{t.profile.loginSoon}</p>}
 
       <SectionLabel>{t.profile.stats}</SectionLabel>
       <div className="tiles tiles--2">

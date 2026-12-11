@@ -25,11 +25,12 @@ import { type Config, type Env, parseConfig, parseMeConfig } from "./env";
 import { listLogs, writeLog } from "./logs";
 import { serveImage, storeImage } from "./media";
 import {
-  deleteProgress,
   getProgress,
   MAX_PROGRESS_BYTES,
   parseProgress,
+  parseReset,
   putProgress,
+  resetProgress,
 } from "./progress";
 import { verifyInitData } from "./telegram";
 import * as users from "./users";
@@ -306,7 +307,8 @@ function withCors(response: Response, request: Request, origins: string[]): Resp
 
 /**
  * `/v1/me/progress`: the saved progress of the Telegram user whose signed init data comes in
- * `Authorization: tma <initData>`. GET reads it, PUT replaces it, DELETE resets it.
+ * `Authorization: tma <initData>`. GET reads it, PUT replaces it, DELETE resets it
+ * (body `{ resetAt }`, the time of the reset in ms; without a body, now).
  */
 async function handleMe(
   request: Request,
@@ -327,7 +329,12 @@ async function handleMe(
   if (!user) return error(401, "unauthorized");
 
   if (method === "GET") return json(await getProgress(env.DB, user.id), noStore);
-  if (method === "DELETE") return done(await deleteProgress(env.DB, user.id), "progress");
+  if (method === "DELETE") {
+    const reset = request.body ? await readBody(request, parseReset) : { value: undefined };
+    if ("response" in reset) return reset.response;
+    const resetAt = await resetProgress(env.DB, user.id, now, reset.value?.resetAt);
+    return json({ ok: true, resetAt }, noStore);
+  }
   const input = await readBody(request, parseProgress, MAX_PROGRESS_BYTES);
   if ("response" in input) return input.response;
   const updatedAt = await putProgress(env.DB, user.id, input.value, now);

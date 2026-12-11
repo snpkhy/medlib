@@ -2,7 +2,9 @@ import { contentSource, parseApiUrl } from "./source";
 import type { Catalog, ExternalGroup, ModelMeta, ModelPart, Question, TopicData } from "./types";
 
 const base = import.meta.env.BASE_URL;
-const content = contentSource(parseApiUrl(import.meta.env.VITE_CONTENT_API));
+/** Origin of the content API; null when the app reads the static files. */
+export const apiUrl = parseApiUrl(import.meta.env.VITE_CONTENT_API);
+const content = contentSource(apiUrl);
 const cache = new Map<string, Promise<unknown>>();
 
 /** `path` is relative to the app's base URL, or a full URL. */

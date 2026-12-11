@@ -311,7 +311,13 @@ Each phase is a separate set of commits that leaves the project in a working sta
 4. **Catalog:** navigation with pagination.
 5. **Search:** FTS5.
 6. **Admin:** §7.6.
-7. _(Later, out of scope for this task)_ Mini App: `apps/miniapp` (React + Vite + `@telegram-apps/sdk-react`) on Cloudflare Pages, `/api/*` in the worker with `initData` validation.
+7. _(Built outside this task)_ Mini App: the study app `apps/miniapp` (React + Vite, its own thin
+   wrapper over `telegram-web-app.js` in `src/lib/tg.ts`) on Cloudflare Pages. The same build is the
+   website. Its endpoints are in the content API (`apps/api`), not in the bot worker: the bot stays
+   webhook-only. Progress of Telegram users is in the `progress` table of the content D1, one row
+   per user, behind `/v1/me/progress`, which accepts only valid `initData` (HMAC-SHA256 with the bot
+   token, at most 24 hours old). The app merges the saved progress with the local one, so answers
+   from every device survive (see README, "Progress of Telegram users").
 
 ## 13. MVP acceptance criteria
 

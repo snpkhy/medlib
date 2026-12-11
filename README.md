@@ -279,9 +279,9 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
 | `POST /v1/admin/media`                         | editors  | upload a picture; answers `{key}`          |
 | `GET /v1/media/<key>`                          | everyone | an uploaded picture                        |
 | `GET /v1/admin/logs?level=&before=`            | admins   | `{entries, next}`, newest first, 50 a page |
-| `GET /v1/me/progress`                          | Telegram | `{state, updatedAt}`; both null if none    |
+| `GET /v1/me/progress`                          | Telegram | `{state, updatedAt, resetAt}`              |
 | `PUT /v1/me/progress`                          | Telegram | replace the saved state; `{ok, updatedAt}` |
-| `DELETE /v1/me/progress`                       | Telegram | reset: delete it; 404 if nothing was saved |
+| `DELETE /v1/me/progress`                       | Telegram | reset: clear it; `{ok, resetAt}`           |
 
 - Public reads are cached for a minute and allow any origin.
 - **Lessons.** A lesson is text in a small part of Markdown (`packages/shared/src/lesson.ts`):
@@ -323,12 +323,27 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
   row per Telegram user id. It sends Telegram's signed init data as `Authorization: tma <initData>`;
   the Worker checks the HMAC-SHA256 signature with the bot token (secret key
   HMAC-SHA256("WebAppData", `BOT_TOKEN`), compared in constant time) and refuses data older than 24
-  hours or forged with 401. The body of `PUT` is the whole state as JSON, at most 1 MB; the API
+  hours or forged with 401. `GET` answers `state` and `updatedAt` as null when nothing is saved.
+  `DELETE` clears the state and keeps the time of the reset as `resetAt` (ISO 8601, null before the
+  first reset). The app sends that time as `{"resetAt": <ms>}`, since an offline reset arrives
+  late; the API takes it, at most its own time, and takes its own time when there is no body. It
+  answers 200 even when nothing was saved. The body of `PUT` is the whole state as JSON, at most 1 MB; the API
   checks its outline (`v`, `q`, `days`, `session`, `theme`, `lang`, `exams`, `read`) and keeps
   other top-level fields as they are. `PUT` has no version check: the last write wins, so the
   app reads and merges the saved state before it writes. Answers are never cached. `BOT_TOKEN` is a Worker secret
   (`wrangler secret put BOT_TOKEN`, see `.env.example`); without it these routes answer 503.
   Browsers may call them only from the origins in `APP_ORIGINS`.
+- **Sync in the app.** Only in Telegram, and only in a build with `VITE_CONTENT_API`
+  (`apps/miniapp/src/lib/sync.ts`). On start, and two seconds after a change, the app reads the saved
+  state, merges it into the local one and saves the result; offline or on an error it goes on with
+  `localStorage` and tries again later. The merge (`lib/merge.ts`) keeps the later answer to each
+  question, unites days, mock exams and read lessons, and takes theme and language from the device
+  that chose them last. An unfinished test stays on its device. Resetting progress also clears the
+  saved state; made offline, the reset is sent before the next read, with the time it was made. Another device that sees a
+  `resetAt` it has not applied yet first drops what it recorded before that time (answers, days,
+  mock exams, read lessons, unfinished test), keeps theme and language, and remembers the time in
+  `State.resetAt`. The same filter runs on the fetched state, so old progress saved again by a
+  stale device does not come back.
 
 ### Local
 

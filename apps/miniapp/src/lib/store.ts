@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { apiUrl } from "./data";
 import { markRead } from "./lesson";
 import {
   advance,
@@ -7,13 +8,19 @@ import {
   finish,
   newSession,
   parseState,
+  resetProgress,
   type SessionMode,
   type State,
+  setPrefs,
   type Theme,
 } from "./progress";
+import { createSync } from "./sync";
+import { tgInitData } from "./tg";
 import type { Lang, LocalText } from "./types";
 
 const KEY = "medlib:progress:v1";
+/** Set while a reset has not reached the server yet. */
+const RESET_KEY = "medlib:progress:reset";
 
 function load(): State {
   try {
@@ -26,7 +33,7 @@ function load(): State {
 let state: State = load();
 const listeners = new Set<() => void>();
 
-function set(next: State): void {
+function apply(next: State): void {
   if (next === state) return;
   state = next;
   try {
@@ -35,6 +42,59 @@ function set(next: State): void {
     // Storage can be blocked (private mode, quota). The app keeps working in memory.
   }
   for (const l of listeners) l();
+}
+
+/** When the user made a reset that has not reached the server yet (ms). */
+let resetWaiting: number | null = null;
+try {
+  const saved = localStorage.getItem(RESET_KEY);
+  if (saved !== null) resetWaiting = Number.isFinite(Number(saved)) ? Number(saved) : Date.now();
+} catch {
+  // Blocked storage: the flag lives as long as the page.
+}
+
+const initData = tgInitData();
+
+/** Progress goes to the server only in Telegram, in a build that has the content API. */
+const sync =
+  apiUrl && initData
+    ? createSync({
+        url: `${apiUrl}/v1/me/progress`,
+        initData,
+        fetch: (url, init) => fetch(url, init),
+        get: () => state,
+        replace: apply,
+        resetPending: {
+          get: () => resetWaiting,
+          set(at) {
+            resetWaiting = at;
+            try {
+              if (at !== null) localStorage.setItem(RESET_KEY, String(at));
+              else localStorage.removeItem(RESET_KEY);
+            } catch {
+              // See above.
+            }
+          },
+        },
+      })
+    : null;
+
+export const progressSynced = sync !== null;
+
+/** Fetches and merges the server's progress; call once when the app starts. */
+export function startSync(): void {
+  if (!sync) return;
+  void sync.start();
+  // Telegram may close the app at any moment, so do not wait out the delay.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") void sync.flush();
+  });
+}
+
+function set(next: State): void {
+  if (next === state) return;
+  apply(next);
+  sync?.changed();
 }
 
 function subscribe(listener: () => void): () => void {
@@ -65,18 +125,19 @@ export const actions = {
     set(finish(state, Date.now()));
   },
   setLang(lang: Lang): void {
-    set({ ...state, lang });
+    set(setPrefs(state, { lang }, Date.now()));
   },
   closeSession(): void {
     set({ ...state, session: null });
   },
   setTheme(theme: Theme): void {
-    set({ ...state, theme });
+    set(setPrefs(state, { theme }, Date.now()));
   },
   markRead(subjectId: string, topicId: string): void {
     set(markRead(state, subjectId, topicId));
   },
   resetProgress(): void {
-    set({ ...emptyState(), theme: state.theme, lang: state.lang });
+    void sync?.reset(Date.now());
+    set(resetProgress(state));
   },
 };
