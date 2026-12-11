@@ -279,6 +279,9 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
 | `POST /v1/admin/media`                         | editors  | upload a picture; answers `{key}`          |
 | `GET /v1/media/<key>`                          | everyone | an uploaded picture                        |
 | `GET /v1/admin/logs?level=&before=`            | admins   | `{entries, next}`, newest first, 50 a page |
+| `GET /v1/admin/keys`                           | editors  | the caller's API keys, never the key       |
+| `POST /v1/admin/keys`                          | editors  | `{name}`; answers the new key once         |
+| `DELETE /v1/admin/keys/<id>`                   | editors  | revoke one of the caller's keys            |
 | `GET /v1/me/progress`                          | Telegram | `{state, updatedAt, resetAt}`              |
 | `PUT /v1/me/progress`                          | Telegram | replace the saved state; `{ok, updatedAt}` |
 | `DELETE /v1/me/progress`                       | Telegram | reset: clear it; `{ok, resetAt}`           |
@@ -317,6 +320,15 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
 
   Admins manage users in the admin (`Користувачі`, routes `/v1/admin/users`). Nobody can change
   their own role or the owner's, so the admin cannot lock everyone out.
+- **API keys.** Editors and admins can make personal keys for tools such as Claude: `mlk_` and 32
+  random bytes in base64url, sent as `Authorization: Bearer mlk_...`. A key acts as its owner: the
+  role is looked up on every request, so removing the person or their role stops their keys (403).
+  The key is shown once, when it is made; D1 keeps only its SHA-256 hash, the 8 characters after
+  `mlk_`, and when it was last used. Revoked, unknown or malformed keys answer 401. Keys are made,
+  listed and revoked only in an Access session, never with a key. Log entries of requests made with
+  a key carry its id as `viaKey`. In production Cloudflare Access sits in front of `/v1/admin`
+  and refuses requests without its session before they reach the Worker, so bearer requests need
+  an Access bypass rule for them or a service binding (planned for the MCP server).
 - Every change stores the editor's email in `updated_by`.
 - **Progress of Telegram users.** The study app inside Telegram keeps its progress (`State` from
   `apps/miniapp/src/lib/progress.ts`, theme and language included) in the `progress` table, one
