@@ -207,3 +207,31 @@ export interface Me {
   /** The owner (OWNER_EMAIL) is always an admin and cannot be changed in the admin. */
   owner: boolean;
 }
+
+export const KEY_NAME_MAX = 60;
+
+/** Body of `POST /v1/admin/keys`. */
+export interface KeyInput {
+  /** What the key is for, e.g. "Claude on my laptop". */
+  name: string;
+}
+
+export function parseKeyInput(body: unknown): Parsed<KeyInput> {
+  if (!isRecord(body)) return fail("body must be a JSON object");
+  const name = text(body.name);
+  if (name === null || name.length > KEY_NAME_MAX) {
+    return fail(`name must be 1 to ${KEY_NAME_MAX} characters`);
+  }
+  return { ok: true, value: { name } };
+}
+
+/** A personal API key as `GET /v1/admin/keys` lists it: never the key itself or its hash. */
+export interface ApiKey {
+  id: string;
+  name: string;
+  /** The 8 characters after `mlk_`, so that a person can tell their keys apart. */
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}

@@ -11,6 +11,7 @@ import {
   normalizeEmail,
   type Parsed,
   parseExam,
+  parseKeyInput,
   parseLessonInput,
   parseQuestion,
   parseSubject,
@@ -22,6 +23,7 @@ import { ACCESS_HEADER, type Editor, type LoadKeys, verifyAccessToken } from "./
 import { after, before, diff, type Fields } from "./changes";
 import * as content from "./content";
 import { type Config, type Env, parseConfig, parseMeConfig } from "./env";
+import * as keys from "./keys";
 import { listLogs, writeLog } from "./logs";
 import { serveImage, storeImage } from "./media";
 import {
@@ -109,6 +111,8 @@ interface Caller {
   email: string;
   role: Role;
   owner: boolean;
+  /** The id of the API key the caller used; null for a Cloudflare Access sign-in. */
+  viaKey: string | null;
 }
 
 const noStore = { headers: { "cache-control": "no-store" } };
@@ -149,9 +153,10 @@ async function handleAdmin(
   const { method } = request;
   if (parts[0] === "me" && parts.length === 1) {
     if (method !== "GET") return error(405, "method not allowed");
-    const me: Me = caller;
+    const me: Me = { email: caller.email, role: caller.role, owner: caller.owner };
     return json(me, noStore);
   }
+  if (parts[0] === "keys") return handleKeys(request, env, parts.slice(1), caller, note);
   if (parts[0] === "users") return handleUsers(request, env, parts.slice(1), caller, owner, note);
   if (parts[0] === "logs" && parts.length === 1) return handleLogs(request, env, caller);
   if (parts[0] === "media" && parts.length === 1) return handleUpload(request, env, caller, note);
@@ -233,6 +238,42 @@ async function handleUpload(
   if (stored.created) note.action = "created";
   note.target = `admin/media/${stored.key}`;
   return json({ key: stored.key }, noStore);
+}
+
+const KEY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * `/v1/admin/keys` (GET lists the caller's keys, POST {name} makes one and returns it once) and
+ * `/v1/admin/keys/<id>` (DELETE revokes it). For admins and editors, signed in through Access:
+ * a key cannot make or see keys, so a leaked key cannot outlive its own revocation.
+ */
+async function handleKeys(
+  request: Request,
+  env: Env,
+  parts: string[],
+  caller: Caller,
+  note: Note,
+): Promise<Response> {
+  const { method } = request;
+  if (parts.length > 1) return error(404, "not found");
+  if (caller.viaKey !== null) return error(403, "API keys are managed only after signing in");
+  if (!canEdit(caller.role)) return error(403, "your role cannot use API keys");
+
+  if (parts.length === 0) {
+    if (method === "GET") return json(await keys.listKeys(env.DB, caller.email), noStore);
+    if (method !== "POST") return error(405, "method not allowed");
+    const input = await readBody(request, parseKeyInput);
+    if ("response" in input) return input.response;
+    const created = await keys.createKey(env.DB, caller.email, input.value.name);
+    note.action = "created";
+    note.target = `admin/keys/${created.id}`;
+    return json(created, { status: 201, ...noStore });
+  }
+
+  if (method !== "DELETE") return error(405, "method not allowed");
+  const [id = ""] = parts;
+  const found = KEY_ID.test(id) && (await keys.revokeKey(env.DB, caller.email, id));
+  return removed(note, found, "key");
 }
 
 /** `/v1/admin/users` (GET) and `/v1/admin/users/<email>` (PUT {role}, DELETE): admins only. */
@@ -372,7 +413,7 @@ async function logAdminResult(
   db: D1Database,
   request: Request,
   target: string,
-  actor: string,
+  caller: Caller,
   response: Response,
   note: Note,
   trace: Trace,
@@ -384,7 +425,8 @@ async function logAdminResult(
   const message = status >= 400 ? await reasonOf(response) : null;
   await writeLog(db, {
     level,
-    actor,
+    actor: caller.email,
+    viaKey: caller.viaKey,
     method: request.method,
     target: note.target ?? target,
     status,
@@ -410,16 +452,42 @@ export interface Deps {
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** The person behind an admin request, or the error response to send. */
+/** The person behind a request and how they proved it. */
+interface Identity extends Editor {
+  /** The id of the API key used; null for a Cloudflare Access sign-in. */
+  viaKey: string | null;
+}
+
+const BEARER = /^Bearer (.*)$/i;
+
+/**
+ * The person behind an admin request, or the error response to send: the owner of an active API
+ * key in `Authorization: Bearer mlk_...`, otherwise the Cloudflare Access sign-in.
+ */
 async function authenticate(
   request: Request,
+  env: Env,
   config: Config,
   url: URL,
   deps: Deps,
-): Promise<Editor | { response: Response }> {
+): Promise<Identity | { response: Response; refused?: string }> {
+  const bearer = BEARER.exec(request.headers.get("authorization") ?? "")?.[1];
+  if (bearer !== undefined) {
+    const key = keys.isKeyFormat(bearer)
+      ? await keys.findActiveKey(env.DB, await keys.hashKey(bearer))
+      : null;
+    if (key) return { email: key.owner, viaKey: key.id };
+    // Name a refused key only by its public prefix, so the log never holds a usable secret.
+    const refused = keys.isKeyFormat(bearer)
+      ? `refused API key ${bearer.slice(4, 12)}`
+      : "refused a bearer token that is not an API key";
+    return { response: error(401, "unauthorized"), refused };
+  }
   if (!config.access) {
     // Local development without Access: only on localhost, and only when the dev editor is set.
-    if (config.devEditor && LOCAL_HOSTS.has(url.hostname)) return { email: config.devEditor };
+    if (config.devEditor && LOCAL_HOSTS.has(url.hostname)) {
+      return { email: config.devEditor, viaKey: null };
+    }
     return { response: error(503, "admin is not configured") };
   }
   const editor = await verifyAccessToken(
@@ -428,15 +496,15 @@ async function authenticate(
     deps.loadKeys,
     deps.now(),
   );
-  return editor ?? { response: error(401, "unauthorized") };
+  return editor ? { email: editor.email, viaKey: null } : { response: error(401, "unauthorized") };
 }
 
 /** Signed in is not enough: the caller needs a role (OWNER_EMAIL or a row in `users`). */
-async function authorize(db: D1Database, config: Config, editor: Editor): Promise<Caller | null> {
+async function authorize(db: D1Database, config: Config, editor: Identity): Promise<Caller | null> {
   const email = normalizeEmail(editor.email);
   if (!email) return null;
   const role = await users.roleOf(db, config.owner, email);
-  return role ? { email, role, owner: email === config.owner } : null;
+  return role ? { email, role, owner: email === config.owner, viaKey: editor.viaKey } : null;
 }
 
 export function createHandler(deps: Deps): ExportedHandler<Env> {
@@ -491,13 +559,27 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
 
     if (parts[1] === "admin") {
       const config = parseConfig(env);
-      const editor = await authenticate(request, config, url, deps);
-      if ("response" in editor) return editor.response;
+      const editor = await authenticate(request, env, config, url, deps);
+      if ("response" in editor) {
+        if (editor.refused) {
+          await writeLog(env.DB, {
+            level: "warn",
+            actor: null,
+            method: request.method,
+            target,
+            status: 401,
+            message: editor.refused,
+            ...sinceStart(trace),
+          });
+        }
+        return editor.response;
+      }
       const caller = await authorize(env.DB, config, editor);
       if (!caller) {
         await writeLog(env.DB, {
           level: "warn",
           actor: editor.email,
+          viaKey: editor.viaKey,
           method: request.method,
           target,
           status: 403,
@@ -512,7 +594,7 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
       }
       const note: Note = {};
       const response = await handleAdmin(request, env, parts.slice(2), caller, config.owner, note);
-      await logAdminResult(env.DB, request, target, caller.email, response, note, trace);
+      await logAdminResult(env.DB, request, target, caller, response, note, trace);
       return response;
     }
     if (parts[1] === "me") {

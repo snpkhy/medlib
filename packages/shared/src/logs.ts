@@ -49,6 +49,11 @@ export interface LogEntry {
   action: LogAction | null;
   /** For an update: the fields that changed. Empty when it was saved without changes. */
   changes: LogChange[] | null;
+  /**
+   * The id of the API key the request came with; null for a Cloudflare Access sign-in. The API
+   * always sends it; optional only so that entries built before keys existed still type-check.
+   */
+  viaKey?: string | null;
   /** For a server failure: the error and where it was thrown. */
   details: string | null;
 }

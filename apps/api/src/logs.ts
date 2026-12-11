@@ -18,6 +18,8 @@ export interface NewEntry {
   action?: LogAction | null;
   changes?: LogChange[] | null;
   details?: string | null;
+  /** The API key the request came with; null for a Cloudflare Access sign-in. */
+  viaKey?: string | null;
 }
 
 /**
@@ -35,8 +37,8 @@ export async function writeLog(db: D1Database, entry: NewEntry): Promise<void> {
         .prepare(
           `INSERT INTO logs
              (level, actor, method, target, status, message,
-              request_id, duration_ms, action, changes, details)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+              request_id, duration_ms, action, changes, details, via_key)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
         )
         .bind(
           entry.level,
@@ -50,6 +52,7 @@ export async function writeLog(db: D1Database, entry: NewEntry): Promise<void> {
           entry.action ?? null,
           entry.changes ? JSON.stringify(entry.changes) : null,
           entry.details?.slice(0, MAX_DETAILS) ?? null,
+          entry.viaKey ?? null,
         ),
       db.prepare("DELETE FROM logs WHERE at < datetime('now', '-30 days')"),
     ]);
@@ -72,6 +75,7 @@ interface LogRow {
   action: LogAction | null;
   changes: string | null;
   details: string | null;
+  via_key: string | null;
 }
 
 function parseChanges(text: string | null): LogChange[] | null {
@@ -92,7 +96,7 @@ export async function listLogs(
   const { results } = await db
     .prepare(
       `SELECT id, at, level, actor, method, target, status, message,
-              request_id, duration_ms, action, changes, details
+              request_id, duration_ms, action, changes, details, via_key
        FROM logs
        WHERE (?1 IS NULL OR level = ?1) AND (?2 IS NULL OR id < ?2)
        ORDER BY id DESC LIMIT ?3`,
@@ -113,6 +117,7 @@ export async function listLogs(
     action: r.action,
     changes: parseChanges(r.changes),
     details: r.details,
+    viaKey: r.via_key,
   }));
   const last = entries.at(-1);
   return { entries, next: results.length > PAGE_SIZE && last ? last.id : null };

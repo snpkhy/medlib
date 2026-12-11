@@ -50,7 +50,16 @@ export async function putUser(
     .run();
 }
 
+/** Removes a user and revokes their API keys, so adding them back does not revive an old key. */
 export async function deleteUser(db: D1Database, email: string): Promise<boolean> {
-  const result = await db.prepare("DELETE FROM users WHERE email = ?").bind(email).run();
-  return result.meta.changes > 0;
+  const [result] = await db.batch([
+    db.prepare("DELETE FROM users WHERE email = ?").bind(email),
+    db
+      .prepare(
+        `UPDATE api_keys SET revoked_at = datetime('now')
+         WHERE owner_email = ? AND revoked_at IS NULL`,
+      )
+      .bind(email),
+  ]);
+  return (result?.meta.changes ?? 0) > 0;
 }
