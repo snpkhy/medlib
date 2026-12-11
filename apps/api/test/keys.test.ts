@@ -135,6 +135,22 @@ describe("using a key", () => {
     expect(await env.DB.prepare("SELECT 1 FROM subjects WHERE id = 'k2'").first()).toBeNull();
   });
 
+  it("logs a refused key by its prefix, never the key itself", async () => {
+    const unknown = `mlk_Zz9refus${"B".repeat(35)}`;
+    expect((await putSubject(unknown, "k6")).status).toBe(401);
+    expect((await putSubject("garbage-token", "k6")).status).toBe(401);
+    const { results } = await env.DB.prepare(
+      "SELECT level, status, message FROM logs WHERE target = 'admin/subjects/k6' ORDER BY id",
+    ).all<{ level: string; status: number; message: string }>();
+    expect(results).toEqual([
+      { level: "warn", status: 401, message: "refused API key Zz9refus" },
+      { level: "warn", status: 401, message: "refused a bearer token that is not an API key" },
+    ]);
+    const all = await env.DB.prepare("SELECT * FROM logs").all();
+    expect(JSON.stringify(all.results)).not.toContain(unknown);
+    expect(JSON.stringify(all.results)).not.toContain("garbage-token");
+  });
+
   it("does not let someone revoke another person's key", async () => {
     const victim = await editorWithKey("victim@example.com");
     const other = await editorWithKey("other@example.com");

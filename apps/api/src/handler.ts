@@ -470,13 +470,18 @@ async function authenticate(
   config: Config,
   url: URL,
   deps: Deps,
-): Promise<Identity | { response: Response }> {
+): Promise<Identity | { response: Response; refused?: string }> {
   const bearer = BEARER.exec(request.headers.get("authorization") ?? "")?.[1];
   if (bearer !== undefined) {
     const key = keys.isKeyFormat(bearer)
       ? await keys.findActiveKey(env.DB, await keys.hashKey(bearer))
       : null;
-    return key ? { email: key.owner, viaKey: key.id } : { response: error(401, "unauthorized") };
+    if (key) return { email: key.owner, viaKey: key.id };
+    // Name a refused key only by its public prefix, so the log never holds a usable secret.
+    const refused = keys.isKeyFormat(bearer)
+      ? `refused API key ${bearer.slice(4, 12)}`
+      : "refused a bearer token that is not an API key";
+    return { response: error(401, "unauthorized"), refused };
   }
   if (!config.access) {
     // Local development without Access: only on localhost, and only when the dev editor is set.
@@ -555,7 +560,20 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
     if (parts[1] === "admin") {
       const config = parseConfig(env);
       const editor = await authenticate(request, env, config, url, deps);
-      if ("response" in editor) return editor.response;
+      if ("response" in editor) {
+        if (editor.refused) {
+          await writeLog(env.DB, {
+            level: "warn",
+            actor: null,
+            method: request.method,
+            target,
+            status: 401,
+            message: editor.refused,
+            ...sinceStart(trace),
+          });
+        }
+        return editor.response;
+      }
       const caller = await authorize(env.DB, config, editor);
       if (!caller) {
         await writeLog(env.DB, {
