@@ -1,5 +1,6 @@
 import { type Inline, type LessonBlock, parseLesson } from "@medlib/shared";
 import type { ReactNode } from "react";
+import { tgOpenLink } from "../lib/tg";
 
 /** Inline text as React elements; never HTML, so a lesson cannot inject markup. */
 function inline(nodes: Inline[]): ReactNode[] {
@@ -15,8 +16,16 @@ function inline(nodes: Inline[]): ReactNode[] {
         return <em key={i}>{inline(node.children)}</em>;
       case "link":
         return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: inline parts have no identity of their own
-          <a key={i} href={node.href} target="_blank" rel="noopener noreferrer">
+          <a
+            // biome-ignore lint/suspicious/noArrayIndexKey: inline parts have no identity of their own
+            key={i}
+            href={node.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              if (tgOpenLink(node.href)) e.preventDefault();
+            }}
+          >
             {inline(node.children)}
           </a>
         );

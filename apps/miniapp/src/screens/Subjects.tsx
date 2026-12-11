@@ -19,7 +19,6 @@ import { hasRead, lessonPath, topicEntry } from "../lib/lesson";
 import { SESSION_LIMIT, type State, shuffle, tally, topicRun } from "../lib/progress";
 import { navigate } from "../lib/router";
 import { actions } from "../lib/store";
-import { inTelegram } from "../lib/tg";
 import {
   type Catalog,
   type LocalText,
@@ -147,7 +146,7 @@ export function Subject({ subject, state }: { subject: SubjectMeta | undefined; 
           const done = tally(state, ids);
           const left = done.total - done.answered;
           const complete = left === 0;
-          const withLesson = topicEntry(inTelegram, topic) === "lesson";
+          const withLesson = topicEntry(topic) === "lesson";
           const read = withLesson && hasRead(state, subject.id, topic.id);
           return (
             <button

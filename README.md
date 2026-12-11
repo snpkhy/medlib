@@ -149,9 +149,10 @@ as a **normal website** in any browser. Ukrainian and English, light and dark th
 | Профіль        | Statistics, language, theme, reset                                               |
 
 - A topic can have a lesson: study text with headings, lists, notes, links and pictures that an
-  editor writes in the admin. On the website such a topic opens the lesson first; at its end
+  editor writes in the admin. Such a topic opens the lesson first; at its end
   "Я прочитав(ла), до тесту" marks it read (kept in `localStorage`) and starts the test. A topic
-  without a lesson, and every topic in the Mini App, opens the test right away.
+  without a lesson opens the test right away. In the Mini App, links in a lesson open in the
+  phone's browser and Telegram's back button returns to the topic list.
 - The 3D atlas is split into bones, joints and muscles (`src/lib/atlas.ts`); tap a structure on a
   model to see its Latin and local name.
 - Progress is stored in `localStorage` on the device. Sign-in (Telegram / Google) and syncing

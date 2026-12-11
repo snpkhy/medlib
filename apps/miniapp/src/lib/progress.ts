@@ -66,7 +66,7 @@ export interface State {
   lang: Lang | null;
   /** Latest mock exams, newest first. */
   exams: ExamResult[];
-  /** Topics whose lesson was read on the website, as "<subjectId>/<topicId>". */
+  /** Topics whose lesson was read, as "<subjectId>/<topicId>". */
   read: string[];
 }
 
