@@ -49,15 +49,18 @@ export interface SavedProgress {
   state: ProgressState | null;
   /** When it was last saved, ISO 8601 in UTC; null when nothing is saved. */
   updatedAt: string | null;
+  /** When it was last reset, ISO 8601 in UTC; null when it never was. */
+  resetAt: string | null;
 }
 
 export async function getProgress(db: D1Database, userId: number): Promise<SavedProgress> {
   const row = await db
-    .prepare("SELECT state, updated_at FROM progress WHERE user_id = ?")
+    .prepare("SELECT state, updated_at, reset_at FROM progress WHERE user_id = ?")
     .bind(userId)
-    .first<{ state: string; updated_at: string }>();
-  if (!row) return { state: null, updatedAt: null };
-  return { state: JSON.parse(row.state) as ProgressState, updatedAt: row.updated_at };
+    .first<{ state: string; updated_at: string; reset_at: string | null }>();
+  if (!row) return { state: null, updatedAt: null, resetAt: null };
+  const state = JSON.parse(row.state) as ProgressState | null;
+  return { state, updatedAt: state ? row.updated_at : null, resetAt: row.reset_at };
 }
 
 /** Replaces the user's saved state; answers the time it was saved. */
@@ -78,8 +81,37 @@ export async function putProgress(
   return updatedAt;
 }
 
-/** Deletes the user's saved state; false when there was none. */
-export async function deleteProgress(db: D1Database, userId: number): Promise<boolean> {
-  const result = await db.prepare("DELETE FROM progress WHERE user_id = ?").bind(userId).run();
-  return result.meta.changes > 0;
+/**
+ * The body of a reset: `resetAt` is when the user reset, in ms since the epoch. The app may send
+ * it long after, from offline, and answers given in between must stay.
+ */
+export function parseReset(body: unknown): Parsed<{ resetAt: number }> {
+  if (!isRecord(body)) return { ok: false, error: "reset must be an object" };
+  const { resetAt } = body;
+  if (!(typeof resetAt === "number" && Number.isSafeInteger(resetAt) && resetAt >= 0)) {
+    return { ok: false, error: "resetAt must be a time in ms" };
+  }
+  return { ok: true, value: { resetAt } };
+}
+
+/**
+ * Clears the user's saved state and remembers when it was reset: at `at` (ms) as the app says,
+ * but never later than now; answers that time.
+ */
+export async function resetProgress(
+  db: D1Database,
+  userId: number,
+  now: number,
+  at = now * 1000,
+): Promise<string> {
+  const resetAt = new Date(Math.min(at, now * 1000)).toISOString();
+  await db
+    .prepare(
+      `INSERT INTO progress (user_id, state, updated_at, reset_at) VALUES (?, 'null', ?, ?)
+       ON CONFLICT (user_id) DO UPDATE SET
+         state = excluded.state, updated_at = excluded.updated_at, reset_at = excluded.reset_at`,
+    )
+    .bind(userId, resetAt, resetAt)
+    .run();
+  return resetAt;
 }

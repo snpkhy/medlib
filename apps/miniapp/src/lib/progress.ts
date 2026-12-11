@@ -66,6 +66,11 @@ export interface State {
   lang: Lang | null;
   /** When theme or language were last chosen (ms epoch); missing = never dated. */
   prefsAt?: number;
+  /**
+   * The latest reset applied to this progress (ms epoch): when the user made it, at most the
+   * server's time when it arrived; missing = none.
+   */
+  resetAt?: number;
   /** Latest mock exams, newest first. */
   exams: ExamResult[];
   /** Topics whose lesson was read on the website, as "<subjectId>/<topicId>". */
@@ -346,6 +351,7 @@ export function parseState(raw: string | null): State {
     if (!Array.isArray(state.read)) state.read = [];
     state.read = state.read.filter((key): key is string => typeof key === "string");
     if (!Number.isFinite(state.prefsAt)) delete state.prefsAt;
+    if (!Number.isFinite(state.resetAt)) delete state.resetAt;
     // Sessions saved by an older version had a plain-string title.
     if (state.session && typeof state.session.title === "string") {
       state.session = { ...state.session, title: { uk: state.session.title } };

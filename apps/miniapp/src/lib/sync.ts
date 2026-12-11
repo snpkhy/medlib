@@ -3,7 +3,7 @@
  * merges it in, so one device never overwrites the answers of another. Any failure leaves the
  * local progress as it is; the next change or the next start tries again.
  */
-import { mergeState } from "./merge";
+import { applyReset, mergeState } from "./merge";
 import { parseState, type State } from "./progress";
 
 export const SAVE_DELAY_MS = 2000;
@@ -16,8 +16,8 @@ export interface SyncDeps {
   get(): State;
   /** Takes over a merged state; must not report it back through `changed`. */
   replace(state: State): void;
-  /** Whether a reset still has to reach the server; kept across app restarts. */
-  resetPending: { get(): boolean; set(pending: boolean): void };
+  /** When the user made a reset that still has to reach the server (ms); kept across restarts. */
+  resetPending: { get(): number | null; set(at: number | null): void };
 }
 
 export interface Sync {
@@ -25,8 +25,8 @@ export interface Sync {
   start(): Promise<void>;
   /** The local progress changed: save it after a short quiet time. */
   changed(): void;
-  /** The progress was reset: delete the server's copy, so the merge cannot bring it back. */
-  reset(): Promise<void>;
+  /** The progress was reset at `at` (ms): clear the server's copy, so the merge cannot bring it back. */
+  reset(at: number): Promise<void>;
   /** Saves a waiting change at once. */
   flush(): Promise<void>;
 }
@@ -49,21 +49,32 @@ export function createSync(deps: SyncDeps): Sync {
 
   async function exchange(): Promise<void> {
     const seen = resets;
-    if (deps.resetPending.get()) {
-      const res = await request("DELETE");
-      // 404: there was nothing to delete.
-      if ((!res.ok && res.status !== 404) || seen !== resets) return;
-      deps.resetPending.set(false);
+    const pending = deps.resetPending.get();
+    if (pending !== null) {
+      const res = await request("DELETE", JSON.stringify({ resetAt: pending }));
+      if (!res.ok) return;
+      const { resetAt } = (await res.json()) as { resetAt?: unknown };
+      if (seen !== resets) return;
+      deps.resetPending.set(null);
+      // The server may move the time back to its own clock; an older API answers no time.
+      const saved = typeof resetAt === "string" ? Date.parse(resetAt) : Number.NaN;
+      // This device cleared its progress when asked to; what it holds now is newer.
+      deps.replace({ ...deps.get(), resetAt: Number.isFinite(saved) ? saved : pending });
     }
     const res = await request("GET");
     if (!res.ok) return;
-    const { state } = (await res.json()) as { state: { v?: unknown } | null };
+    const { state, resetAt } = (await res.json()) as {
+      state: { v?: unknown } | null;
+      resetAt: string | null;
+    };
     if (seen !== resets) return;
-    if (state) {
-      // Saved by a newer version of the app: merging would throw away what this one cannot read.
-      if (state.v !== 1) return;
-      deps.replace(mergeState(deps.get(), parseState(JSON.stringify(state))));
-    }
+    // Saved by a newer version of the app: merging would throw away what this one cannot read.
+    if (state && state.v !== 1) return;
+    // A reset made on another device: the server's copy may have been saved again since, too.
+    const since = resetAt ? Date.parse(resetAt) : 0;
+    let next = applyReset(deps.get(), since);
+    if (state) next = mergeState(next, applyReset(parseState(JSON.stringify(state)), since));
+    if (next !== deps.get()) deps.replace(next);
     await request("PUT", JSON.stringify(deps.get()));
   }
 
@@ -91,9 +102,9 @@ export function createSync(deps: SyncDeps): Sync {
         void run();
       }, SAVE_DELAY_MS);
     },
-    reset() {
+    reset(at) {
       resets++;
-      deps.resetPending.set(true);
+      deps.resetPending.set(at);
       cancelWaiting();
       return run();
     },

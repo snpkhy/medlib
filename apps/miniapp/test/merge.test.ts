@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeState } from "../src/lib/merge";
+import { applyReset, mergeState } from "../src/lib/merge";
 import { dayKey, emptyState, newSession, recordAnswer, type State } from "../src/lib/progress";
 
 const T0 = new Date(2026, 10, 28, 10, 0, 0).getTime();
@@ -78,5 +78,58 @@ describe("mergeState", () => {
     const copies = structuredClone([local, remote]);
     mergeState(local, remote);
     expect([local, remote]).toEqual(copies);
+  });
+});
+
+describe("applyReset", () => {
+  const RESET = T0 + DAY;
+  const title = { uk: "Тема" };
+
+  const before: State = {
+    ...recordAnswer(emptyState(), "a", true, T0, 500),
+    session: newSession("topic", title, ["b"], T0),
+    exams: [exam(T0)],
+    read: ["s/a"],
+    theme: "dark",
+    lang: "en",
+    prefsAt: T0,
+  };
+
+  it("drops everything recorded before the reset and keeps theme and language", () => {
+    expect(applyReset(before, RESET)).toEqual({
+      ...emptyState(),
+      theme: "dark",
+      lang: "en",
+      prefsAt: T0,
+      resetAt: RESET,
+    });
+  });
+
+  it("keeps what was recorded after the reset", () => {
+    const later = recordAnswer(before, "c", false, RESET + DAY, 700);
+    const state: State = {
+      ...later,
+      session: newSession("topic", title, ["d"], RESET + 1),
+      exams: [exam(RESET + 1), exam(T0)],
+    };
+    expect(applyReset(state, RESET)).toMatchObject({
+      q: { c: later.q.c },
+      days: { [dayKey(RESET + DAY)]: { n: 1, ok: 0, ms: 700 } },
+      session: state.session,
+      exams: [exam(RESET + 1)],
+    });
+  });
+
+  it("counts the day of the reset again from the answers given after it", () => {
+    const early = recordAnswer(emptyState(), "a", true, RESET - 1000, 500);
+    const state = recordAnswer(early, "b", true, RESET + 1000, 500);
+    expect(applyReset(state, RESET).days).toEqual({ [dayKey(RESET)]: { n: 1, ok: 1, ms: 0 } });
+    expect(applyReset(early, RESET).days).toEqual({});
+  });
+
+  it("applies one reset only once", () => {
+    const done: State = { ...before, resetAt: RESET };
+    expect(applyReset(done, RESET)).toBe(done);
+    expect(applyReset(done, RESET + DAY).q).toEqual({});
   });
 });
