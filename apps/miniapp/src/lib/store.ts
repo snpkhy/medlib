@@ -44,9 +44,11 @@ function apply(next: State): void {
   for (const l of listeners) l();
 }
 
-let resetWaiting = false;
+/** When the user made a reset that has not reached the server yet (ms). */
+let resetWaiting: number | null = null;
 try {
-  resetWaiting = localStorage.getItem(RESET_KEY) !== null;
+  const saved = localStorage.getItem(RESET_KEY);
+  if (saved !== null) resetWaiting = Number.isFinite(Number(saved)) ? Number(saved) : Date.now();
 } catch {
   // Blocked storage: the flag lives as long as the page.
 }
@@ -64,10 +66,10 @@ const sync =
         replace: apply,
         resetPending: {
           get: () => resetWaiting,
-          set(pending) {
-            resetWaiting = pending;
+          set(at) {
+            resetWaiting = at;
             try {
-              if (pending) localStorage.setItem(RESET_KEY, "1");
+              if (at !== null) localStorage.setItem(RESET_KEY, String(at));
               else localStorage.removeItem(RESET_KEY);
             } catch {
               // See above.
@@ -135,7 +137,7 @@ export const actions = {
     set(markRead(state, subjectId, topicId));
   },
   resetProgress(): void {
-    void sync?.reset();
+    void sync?.reset(Date.now());
     set(resetProgress(state));
   },
 };

@@ -206,6 +206,13 @@ describe("parseState", () => {
     expect(s.theme).toBe("dark");
   });
 
+  it("loads progress saved before resets were dated, and drops a broken date", () => {
+    const old = recordAnswer(emptyState(), "a", true, T0);
+    expect(parseState(JSON.stringify(old))).toEqual(old);
+    expect(parseState(JSON.stringify({ ...old, resetAt: T0 }))).toEqual({ ...old, resetAt: T0 });
+    expect(parseState(JSON.stringify({ ...old, resetAt: "yesterday" }))).toEqual(old);
+  });
+
   it("round-trips", () => {
     const s = recordAnswer(emptyState(), "a", true, T0);
     expect(parseState(JSON.stringify(s))).toEqual(s);
