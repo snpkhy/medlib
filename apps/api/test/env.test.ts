@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseConfig } from "../src/env";
+import { parseConfig, parseMeConfig } from "../src/env";
 
 const DB = {} as D1Database;
 
@@ -62,5 +62,41 @@ describe("parseConfig", () => {
     expect(() =>
       parseConfig({ DB, ACCESS_TEAM_DOMAIN: "http://t.example", ACCESS_AUD: "x" }),
     ).toThrow(/https/);
+  });
+});
+
+describe("parseMeConfig", () => {
+  it("is off without a bot token and has no origins by default", () => {
+    expect(parseMeConfig({ DB })).toEqual({ botToken: null, origins: [] });
+    expect(parseMeConfig({ DB, BOT_TOKEN: " " })).toEqual({ botToken: null, origins: [] });
+  });
+
+  it("reads the bot token and a comma-separated list of origins", () => {
+    expect(
+      parseMeConfig({
+        DB,
+        BOT_TOKEN: " 1:abc ",
+        APP_ORIGINS: "https://medlib.pages.dev/, http://localhost:5173",
+      }),
+    ).toEqual({
+      botToken: "1:abc",
+      origins: ["https://medlib.pages.dev", "http://localhost:5173"],
+    });
+  });
+
+  it("refuses an origin that is not https or local http", () => {
+    expect(() => parseMeConfig({ DB, APP_ORIGINS: "http://medlib.example" })).toThrow(
+      /APP_ORIGINS/,
+    );
+    expect(() => parseMeConfig({ DB, APP_ORIGINS: "*" })).toThrow(/APP_ORIGINS/);
+    expect(() => parseMeConfig({ DB, APP_ORIGINS: "https://a.example/path" })).toThrow(
+      /APP_ORIGINS/,
+    );
+  });
+
+  it("lower-cases origins, as browsers send them", () => {
+    expect(parseMeConfig({ DB, APP_ORIGINS: "https://MedLib.Pages.dev" }).origins).toEqual([
+      "https://medlib.pages.dev",
+    ]);
   });
 });

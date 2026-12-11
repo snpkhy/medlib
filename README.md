@@ -241,6 +241,9 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
 | `POST /v1/admin/media`                         | editors  | upload a picture; answers `{key}`          |
 | `GET /v1/media/<key>`                          | everyone | an uploaded picture                        |
 | `GET /v1/admin/logs?level=&before=`            | admins   | `{entries, next}`, newest first, 50 a page |
+| `GET /v1/me/progress`                          | Telegram | `{state, updatedAt}`; both null if none    |
+| `PUT /v1/me/progress`                          | Telegram | replace the saved state; `{ok, updatedAt}` |
+| `DELETE /v1/me/progress`                       | Telegram | reset: delete it; 404 if nothing was saved |
 
 - Public reads are cached for a minute and allow any origin.
 - **Lessons.** A lesson is text in a small part of Markdown (`packages/shared/src/lesson.ts`):
@@ -277,6 +280,17 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
   Admins manage users in the admin (`Користувачі`, routes `/v1/admin/users`). Nobody can change
   their own role or the owner's, so the admin cannot lock everyone out.
 - Every change stores the editor's email in `updated_by`.
+- **Progress of Telegram users.** The study app inside Telegram keeps its progress (`State` from
+  `apps/miniapp/src/lib/progress.ts`, theme and language included) in the `progress` table, one
+  row per Telegram user id. It sends Telegram's signed init data as `Authorization: tma <initData>`;
+  the Worker checks the HMAC-SHA256 signature with the bot token (secret key
+  HMAC-SHA256("WebAppData", `BOT_TOKEN`), compared in constant time) and refuses data older than 24
+  hours or forged with 401. The body of `PUT` is the whole state as JSON, at most 1 MB; the API
+  checks its outline (`v`, `q`, `days`, `session`, `theme`, `lang`, `exams`, `read`) and keeps
+  other top-level fields as they are. `PUT` has no version check: the last write wins, so the
+  app reads and merges the saved state before it writes. Answers are never cached. `BOT_TOKEN` is a Worker secret
+  (`wrangler secret put BOT_TOKEN`, see `.env.example`); without it these routes answer 503.
+  Browsers may call them only from the origins in `APP_ORIGINS`.
 
 ### Local
 
@@ -333,7 +347,11 @@ environment (CI) or in `apps/api/.env.dev` / `.env.production` (see `.env.exampl
      decided by the admin's own users table.
    - Copy the application's AUD tag and your team domain into `ACCESS_AUD` and
      `ACCESS_TEAM_DOMAIN`, and your own Google email into `OWNER_EMAIL`.
-3. In `apps/api`: `pnpm db:migrate:dev`, `pnpm db:seed:dev`, `pnpm deploy:dev` (the same with
+3. For the study app inside Telegram: set `APP_ORIGINS` to the app's origin (e.g. the
+   `https://….pages.dev` URL), and give the Worker the token of the same environment's bot as a
+   secret: `node scripts/wrangler-config.mjs dev && pnpm exec wrangler secret put BOT_TOKEN --config
+   wrangler.dev.json` (`production` likewise). Never put the token in a file in git.
+4. In `apps/api`: `pnpm db:migrate:dev`, `pnpm db:seed:dev`, `pnpm deploy:dev` (the same with
    `prod` for production).
 
 ## CI/CD

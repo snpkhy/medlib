@@ -5,3 +5,6 @@ DEV_EDITOR_EMAIL=owner@example.com
 # The owner is always an admin. Make it the same address to manage users locally; set
 # DEV_EDITOR_EMAIL to another address to see how the admin looks for an editor or a viewer.
 OWNER_EMAIL=owner@example.com
+# Token of the dev bot (never the production one), for /v1/me/progress. Without it those routes
+# answer 503.
+BOT_TOKEN=

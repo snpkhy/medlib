@@ -57,6 +57,8 @@ const config = {
     ACCESS_TEAM_DOMAIN: value("ACCESS_TEAM_DOMAIN"),
     ACCESS_AUD: value("ACCESS_AUD"),
     OWNER_EMAIL: value("OWNER_EMAIL"),
+    // Optional: without it the study app cannot call /v1/me/* from a browser.
+    APP_ORIGINS: value("APP_ORIGINS"),
   },
   d1_databases: [
     {
