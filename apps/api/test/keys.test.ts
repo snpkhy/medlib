@@ -151,6 +151,18 @@ describe("using a key", () => {
     await env.DB.prepare("DELETE FROM users WHERE email = 'gone@example.com'").run();
     expect((await putSubject(apiKey, "k4")).status).toBe(403);
   });
+
+  it("revokes a user's keys when the user is removed, so re-adding them does not revive a key", async () => {
+    const { apiKey } = await editorWithKey("readded@example.com");
+    const owner = await tokenFor("editor@example.com");
+    const del = await call(key, "/v1/admin/users/readded%40example.com", {
+      method: "DELETE",
+      token: owner,
+    });
+    expect(del.status).toBe(200);
+    await addUser("readded@example.com", "editor");
+    expect((await putSubject(apiKey, "k5")).status).toBe(401);
+  });
 });
 
 describe("key names", () => {
