@@ -43,6 +43,16 @@ describe("/mcp", () => {
     expect(res.status).toBe(503);
   });
 
+  it("answers GET with 405, so a client does not reconnect to an empty stream", async () => {
+    const res = await call(key, "/mcp", {
+      method: "GET",
+      token: ownerToken,
+      headers: { accept: "text/event-stream" },
+    });
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("POST");
+  });
+
   it("initializes and lists the tools", async () => {
     const init = await mcp(ownerToken, "initialize", {
       protocolVersion: "2025-06-18",

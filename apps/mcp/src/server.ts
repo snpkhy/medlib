@@ -21,6 +21,19 @@ export function createServer(api: ApiClient): McpServer {
  * and nothing has to live between requests in a Worker.
  */
 export async function handleMcpRequest(request: Request, api: ApiClient): Promise<Response> {
+  // Without sessions there is no stream to open (GET) or session to end (DELETE). Clients take
+  // 405 as "no stream here"; anything else, such as an empty event stream, makes them reconnect
+  // about once a second, and every reconnect is a Worker request.
+  if (request.method !== "POST") {
+    return Response.json(
+      {
+        jsonrpc: "2.0",
+        error: { code: -32000, message: "Method not allowed: send JSON-RPC requests with POST" },
+        id: null,
+      },
+      { status: 405, headers: { allow: "POST" } },
+    );
+  }
   const server = createServer(api);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
