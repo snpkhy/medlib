@@ -19,7 +19,17 @@ description: Open a GitHub pull request for the current medlib branch. Use when 
 6. **Create it.** Write the title and body with the `pr-description` skill (it fills in
    `.github/pull_request_template.md`), save the body to a file outside the repo, then run
    `gh pr create --base main --title "<title>" --body-file <file>`.
-7. **Watch the checks.** `gh pr checks --watch`. If a check fails, read the log with
+7. **Open the brain pull request.** Skip only when the change has nothing to record (see
+   "Product brain" in `AGENTS.md`); then the body says `Brain: no change` and why.
+   1. In `../medlib-brain` (clone `snpkhy/medlib-brain` there if it is missing):
+      `git switch main && git pull`, then `git switch -c <same branch name as here>`.
+   2. Update the pages with its `brain-capture` skill, run `node scripts/lint.mjs`, and commit.
+   3. `git push -u origin HEAD`, then `gh pr create --repo snpkhy/medlib-brain --base main` with a
+      body that starts with `medlib PR: <url from step 5 or 6>` and says which pages changed.
+   4. Put the brain pull request's URL on the `Brain:` line of this pull request
+      (`gh pr edit --body-file <file>`).
+   If the brain branch already has an open pull request, push to it instead of opening another.
+8. **Watch the checks.** `gh pr checks --watch`. If a check fails, read the log with
    `gh run view --log-failed`, fix the cause, commit and push again.
-8. **Report** the pull request URL and the state of the checks. Do not merge and do not approve;
+9. **Report** both pull request URLs and the state of the checks. Do not merge and do not approve;
    a person does that.

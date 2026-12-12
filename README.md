@@ -428,7 +428,12 @@ environment (CI) or in `apps/api/.env.dev` / `.env.production` (see `.env.exampl
 ## Working with AI agents
 
 `AGENTS.md` holds the rules for AI coding agents; `CLAUDE.md` imports it for Claude Code. The
-project skills live in `.claude/skills`:
+product's shared memory for agents is a separate repo,
+[`snpkhy/medlib-brain`](https://github.com/snpkhy/medlib-brain), cloned next to this one. Agents read
+it before a task, and a change here that is worth remembering comes with a linked pull request
+there (see "Product brain" in `AGENTS.md`).
+
+The project skills live in `.claude/skills`:
 
 | Skill            | What it does                                                           |
 | ---------------- | ---------------------------------------------------------------------- |
