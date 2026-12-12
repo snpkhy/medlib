@@ -415,16 +415,21 @@ An MCP server that gives Claude tools to edit content: `whoami`, `list_catalog`,
 `save_subject`, `save_topic`, `save_question`, `delete_question` and `save_exam`. Lessons, users,
 and deleting subjects, topics or exams stay in the admin. The save tools check the input with the
 same validators as the API, and they refuse to overwrite an existing item unless the call says
-`replace: true`. The server tells Claude to enter only content the user gives it and never to
-invent questions, answers or explanations. Every change goes through the admin's own handlers, so
-it is role-checked and shows up in the admin's logs under the account that made it.
+`replace: true`. On replace, an English text, topic number or place the call leaves out keeps
+its stored value; `null` removes it. Unknown arguments are refused, so a typo reaches Claude as an
+error. `get_topic` returns 20 questions a page (`from`, `limit`, `next`), because a whole large
+topic can be too long for one tool result. The server tells Claude to enter only content the user
+gives it and never to invent questions, answers or explanations. Every change goes through the
+admin's own handlers, so it is role-checked and shows up in the admin's logs under the account
+that made it.
 
 The same tools run in two ways:
 
 **Hosted, at `<api host>/mcp`.** The API Worker serves the MCP server over Streamable HTTP
-(stateless, JSON answers). It signs in exactly like `/v1/admin`: Cloudflare Access in front, the
-Worker checks `Cf-Access-Jwt-Assertion`, and the caller's email needs a role in the admin. Each
-editor acts as themselves, with their own role. Without Access configured it answers 503, except
+(stateless, JSON answers; `GET` gets `405`, so clients do not wait on an event stream). It
+signs in exactly like `/v1/admin`: Cloudflare Access in front, the Worker checks
+`Cf-Access-Jwt-Assertion`, and the caller's email needs a role in the admin. Each editor acts as
+themselves, with their own role. Without Access configured it answers 503, except
 on localhost with `DEV_EDITOR_EMAIL` (try it with `pnpm dev:api` and
 `http://localhost:8788/mcp`). Setup, done by a person, on dev first:
 

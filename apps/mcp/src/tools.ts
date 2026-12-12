@@ -3,6 +3,7 @@
 import {
   isId,
   isQuestionNumber,
+  type LocalText,
   type Parsed,
   parseExam,
   parseQuestion,
@@ -22,7 +23,12 @@ Rules:
 - Ukrainian (uk) is required; English (en) only when the source has it or the user asks for a translation.
 - Read before you write: call list_catalog and get_topic first, so you use existing ids and the next free question number.
 - The save tools refuse to overwrite something that exists unless replace is true. Set it only when the user asked to change that item.
+- With replace: true, an English text, topic number or place you leave out keeps its stored value. Pass null to remove an English text or a topic number.
 - After a batch of changes, tell the user what you created or replaced.`;
+
+/** Questions get_topic returns per call unless asked for more: large topics overflow a tool result. */
+const PAGE = 20;
+const MAX_PAGE = 50;
 
 const text = (value: string): CallToolResult => ({ content: [{ type: "text", text: value }] });
 const failure = (value: string): CallToolResult => ({ ...text(value), isError: true });
@@ -51,19 +57,47 @@ function checkId(value: string, field: string): void {
   }
 }
 
-function exists(
-  found: boolean,
+function checkNumber(value: string): void {
+  if (!isQuestionNumber(value)) throw new InvalidInput(`n is not a question number: "${value}"`);
+}
+
+/**
+ * The stored item a save would overwrite: refuses when it exists and replace is not set.
+ * undefined means the save creates a new item.
+ */
+function existing<T>(
+  stored: T | undefined,
   what: string,
   replace: boolean | undefined,
-): "created" | "replaced" {
-  if (found && !replace) {
+): T | undefined {
+  if (stored !== undefined && !replace) {
     throw new InvalidInput(`${what} already exists; pass replace: true to overwrite it`);
   }
-  return found ? "replaced" : "created";
+  return stored;
+}
+
+/** The value to save: a field the call left out (undefined) keeps the stored one; null removes it. */
+function keep<T>(given: T | null | undefined, stored: T | null | undefined): T | null {
+  return given === undefined ? (stored ?? null) : given;
+}
+
+type GivenText = { uk: string; en?: string | null | undefined };
+
+/** A text to save: on replace, an English version the call left out keeps the stored one. */
+function mergeText(given: GivenText, stored: LocalText | undefined): LocalText {
+  const en = keep(given.en, stored?.en);
+  return en === null ? { uk: given.uk } : { uk: given.uk, en };
 }
 
 const localText = z
-  .object({ uk: z.string().describe("Ukrainian"), en: z.string().optional().describe("English") })
+  .strictObject({
+    uk: z.string().describe("Ukrainian"),
+    en: z
+      .string()
+      .nullable()
+      .optional()
+      .describe("English. On replace, omit to keep the stored one; null removes it"),
+  })
   .describe("Text in Ukrainian, with an optional English version");
 const id = (what: string) => z.string().describe(`${what} id: lower case letters, digits, - or _`);
 const position = z
@@ -75,7 +109,9 @@ const position = z
 const replace = z
   .boolean()
   .optional()
-  .describe("true to overwrite an existing item. Only when the user asked to change it");
+  .describe(
+    "true to overwrite an existing item. Only when the user asked to change it. Fields you leave out keep their stored value where the field says so",
+  );
 const questionText = {
   q: z.string().describe("The question"),
   o: z.array(z.string()).min(2).describe("Answer options"),
@@ -92,6 +128,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: "Who am I",
       description: "The admin account the server acts as and its role (admin, editor or viewer).",
+      inputSchema: z.strictObject({}),
       annotations: { readOnlyHint: true },
     },
     () =>
@@ -106,28 +143,54 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: "List subjects, topics and exams",
       description:
-        "All subjects with their topics (id, number, title, question numbers in order) and the mock exams.",
+        "All subjects with their topics (id, number, title, question numbers in order) and the mock exams, as JSON.",
+      inputSchema: z.strictObject({}),
       annotations: { readOnlyHint: true },
     },
-    () => run(async () => JSON.stringify(await api.catalog(), null, 2)),
+    () => run(async () => JSON.stringify(await api.catalog())),
   );
 
   server.registerTool(
     "get_topic",
     {
       title: "Read a topic",
-      description:
-        "A topic with all its questions: q (question), o (options), e (explanations), a (index of the correct option), en (English).",
-      inputSchema: { subject: id("Subject"), topic: id("Topic") },
+      description: `A topic with its questions, as JSON: q (question), o (options), e (explanations), a (index of the correct option), en (English). Returns ${PAGE} questions from "from" at a time; "total" is the number of questions and "next", when present, is the "from" of the next page. The lesson comes with the first page only.`,
+      inputSchema: z.strictObject({
+        subject: id("Subject"),
+        topic: id("Topic"),
+        from: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe("Index of the first question to return, from 0 (default 0)"),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_PAGE)
+          .optional()
+          .describe(`How many questions to return (default ${PAGE}, at most ${MAX_PAGE})`),
+      }),
       annotations: { readOnlyHint: true },
     },
-    ({ subject, topic }) =>
+    ({ subject, topic, from = 0, limit = PAGE }) =>
       run(async () => {
         checkId(subject, "subject");
         checkId(topic, "topic");
         const data = await api.topic(subject, topic);
         if (!data) throw new ApiError(404, `topic ${subject}/${topic} not found`);
-        return JSON.stringify(data, null, 2);
+        const { lesson, questions, ...meta } = data;
+        const total = questions.length;
+        const end = from + limit;
+        return JSON.stringify({
+          ...meta,
+          ...(from === 0 && lesson ? { lesson } : {}),
+          total,
+          from,
+          ...(end < total ? { next: end } : {}),
+          questions: questions.slice(from, end),
+        });
       }),
   );
 
@@ -136,22 +199,24 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: "Create or rename a subject",
       description: "Creates a subject, or with replace: true changes its name or place.",
-      inputSchema: { id: id("Subject"), name: localText, position, replace },
+      inputSchema: z.strictObject({ id: id("Subject"), name: localText, position, replace }),
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     (args) =>
       run(async () => {
         checkId(args.id, "id");
-        const input = check(parseSubject(args));
-        const catalog = await api.catalog();
+        check(parseSubject(args));
         const what = `subject ${args.id}`;
-        const result = exists(
-          catalog.subjects.some((s) => s.id === args.id),
+        const stored = existing(
+          (await api.catalog()).subjects.find((s) => s.id === args.id),
           what,
           args.replace,
         );
+        const input = check(
+          parseSubject({ name: mergeText(args.name, stored?.name), position: args.position }),
+        );
         await api.put(["subjects", args.id], input);
-        return `${result} ${what}`;
+        return `${stored ? "replaced" : "created"} ${what}`;
       }),
   );
 
@@ -161,31 +226,44 @@ export function registerTools(server: McpServer, api: ApiClient): void {
       title: "Create or rename a topic",
       description:
         "Creates a topic in a subject, or with replace: true changes its number, title or place. Questions stay.",
-      inputSchema: {
+      inputSchema: z.strictObject({
         subject: id("Subject"),
         topic: id("Topic"),
-        num: z.string().optional().describe('Topic number in the curriculum, e.g. "22"'),
+        num: z
+          .string()
+          .nullable()
+          .optional()
+          .describe(
+            'Topic number in the curriculum, e.g. "22". On replace, omit to keep the stored one; null removes it',
+          ),
         title: localText,
         position,
         replace,
-      },
+      }),
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     (args) =>
       run(async () => {
         checkId(args.subject, "subject");
         checkId(args.topic, "topic");
-        const input = check(parseTopic(args));
+        check(parseTopic(args));
         const subject = (await api.catalog()).subjects.find((s) => s.id === args.subject);
         if (!subject) throw new ApiError(404, `subject ${args.subject} not found`);
         const what = `topic ${args.subject}/${args.topic}`;
-        const result = exists(
-          subject.topics.some((t) => t.id === args.topic),
+        const stored = existing(
+          subject.topics.find((t) => t.id === args.topic),
           what,
           args.replace,
         );
+        const input = check(
+          parseTopic({
+            num: keep(args.num, stored?.num),
+            title: mergeText(args.title, stored?.title),
+            position: args.position,
+          }),
+        );
         await api.put(["topics", args.subject, args.topic], input);
-        return `${result} ${what}`;
+        return `${stored ? "replaced" : "created"} ${what}`;
       }),
   );
 
@@ -194,36 +272,55 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: "Create or replace a test question",
       description:
-        "Saves one question of a topic under its number n. Only from source material the user gave: never invent questions, answers or explanations.",
-      inputSchema: {
+        "Saves one question of a topic under its number n. Only from source material the user gave: never invent questions, answers or explanations. On replace, q, o, e and a are always overwritten; en and position keep their stored value when left out.",
+      inputSchema: z.strictObject({
         subject: id("Subject"),
         topic: id("Topic"),
         n: z.string().describe('Question number inside the topic, e.g. "12" or "1.1"'),
         ...questionText,
         a: z.number().int().min(0).describe("Index of the correct option in o, from 0"),
         en: z
-          .object(questionText)
+          .strictObject(questionText)
+          .nullable()
           .optional()
-          .describe("English version with the same options in the same order"),
+          .describe(
+            "English version with the same options in the same order. On replace, omit to keep the stored one; null removes it",
+          ),
         position,
         replace,
-      },
+      }),
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     (args) =>
       run(async () => {
         checkId(args.subject, "subject");
         checkId(args.topic, "topic");
-        if (!isQuestionNumber(args.n))
-          throw new InvalidInput(`n is not a question number: "${args.n}"`);
-        const input = check(parseQuestion(args));
+        checkNumber(args.n);
+        // Checked before any API call, and again below with the stored values merged in.
+        check(parseQuestion({ ...args, en: args.en ?? null }));
         const topic = await api.topic(args.subject, args.topic);
         if (!topic) throw new ApiError(404, `topic ${args.subject}/${args.topic} not found`);
         const what = `question ${args.subject}/${args.topic}/${args.n}`;
-        const result = exists(
-          topic.questions.some((q) => q.n === args.n),
+        const stored = existing(
+          topic.questions.find((q) => q.n === args.n),
           what,
           args.replace,
+        );
+        const en = keep(args.en, stored?.en);
+        if (args.en === undefined && en && en.o.length !== args.o.length) {
+          throw new InvalidInput(
+            `the stored English version of ${what} has ${en.o.length} options and the new one has ${args.o.length}: pass en, or en: null to remove it`,
+          );
+        }
+        const input = check(
+          parseQuestion({
+            q: args.q,
+            o: args.o,
+            e: args.e,
+            a: args.a,
+            en,
+            position: args.position,
+          }),
         );
         await api.put(["questions", args.subject, args.topic, args.n], {
           ...input.text,
@@ -231,7 +328,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
           en: input.en,
           position: input.position,
         });
-        return `${result} ${what}`;
+        return `${stored ? "replaced" : "created"} ${what}`;
       }),
   );
 
@@ -240,15 +337,14 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: "Delete a test question",
       description: "Deletes one question. Only when the user asked to delete that question.",
-      inputSchema: { subject: id("Subject"), topic: id("Topic"), n: z.string() },
+      inputSchema: z.strictObject({ subject: id("Subject"), topic: id("Topic"), n: z.string() }),
       annotations: { destructiveHint: true, idempotentHint: true },
     },
     (args) =>
       run(async () => {
         checkId(args.subject, "subject");
         checkId(args.topic, "topic");
-        if (!isQuestionNumber(args.n))
-          throw new InvalidInput(`n is not a question number: "${args.n}"`);
+        checkNumber(args.n);
         await api.remove(["questions", args.subject, args.topic, args.n]);
         return `deleted question ${args.subject}/${args.topic}/${args.n}`;
       }),
@@ -259,31 +355,38 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: "Create or change a mock exam",
       description:
-        "A mock exam on the КРОК / STEP tab draws its questions from the listed subjects.",
-      inputSchema: {
+        "A mock exam on the КРОК / STEP tab draws its questions from the listed subjects. On replace, the subject list is overwritten.",
+      inputSchema: z.strictObject({
         id: id("Exam"),
         name: localText,
         subjects: z.array(z.string()).describe("Ids of the subjects the exam draws from"),
         position,
         replace,
-      },
+      }),
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     (args) =>
       run(async () => {
         checkId(args.id, "id");
-        const input = check(parseExam(args));
+        check(parseExam(args));
         const catalog = await api.catalog();
-        const unknown = input.subjects.filter((s) => !catalog.subjects.some((c) => c.id === s));
-        if (unknown.length > 0) throw new InvalidInput(`unknown subjects: ${unknown.join(", ")}`);
         const what = `exam ${args.id}`;
-        const result = exists(
-          catalog.exams.some((e) => e.id === args.id),
+        const stored = existing(
+          catalog.exams.find((e) => e.id === args.id),
           what,
           args.replace,
         );
+        const input = check(
+          parseExam({
+            name: mergeText(args.name, stored?.name),
+            subjects: args.subjects,
+            position: args.position,
+          }),
+        );
+        const unknown = input.subjects.filter((s) => !catalog.subjects.some((c) => c.id === s));
+        if (unknown.length > 0) throw new InvalidInput(`unknown subjects: ${unknown.join(", ")}`);
         await api.put(["exams", args.id], input);
-        return `${result} ${what}`;
+        return `${stored ? "replaced" : "created"} ${what}`;
       }),
   );
 }

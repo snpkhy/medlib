@@ -36,6 +36,21 @@ async function reasonOf(response: Response): Promise<string> {
   return `HTTP ${response.status}`;
 }
 
+/**
+ * Why a fetch failed. Node says only "fetch failed"; the reason is in `cause`, sometimes as an
+ * AggregateError without a message (one error per address tried), so prefer the error code.
+ */
+function networkReason(err: unknown): string {
+  let cause = err instanceof Error && err.cause !== undefined ? err.cause : err;
+  if (cause instanceof AggregateError && cause.errors.length > 0) cause = cause.errors[0];
+  if (cause instanceof Error) {
+    const code = (cause as { code?: unknown }).code;
+    if (typeof code === "string") return code;
+    if (cause.message) return cause.message;
+  }
+  return String(cause);
+}
+
 export function createClient(config: Config, fetchFn: Fetch = fetch): ApiClient {
   const headers: Record<string, string> = { accept: "application/json" };
   if (config.token) {
@@ -53,7 +68,16 @@ export function createClient(config: Config, fetchFn: Fetch = fetch): ApiClient 
       redirect: "manual",
     };
     if (body !== undefined) init.body = JSON.stringify(body);
-    const response = await fetchFn(url, init);
+    let response: Response;
+    try {
+      response = await fetchFn(url, init);
+    } catch (err) {
+      throw new ApiError(
+        503,
+        `could not reach the API at ${config.apiUrl} (${networkReason(err)}). ` +
+          "Is it running, and is MEDLIB_API_URL right?",
+      );
+    }
     // Node returns the 3xx itself; a browser-style fetch would give an opaque status 0.
     if (response.status === 0 || (response.status >= 300 && response.status < 400)) {
       throw new ApiError(

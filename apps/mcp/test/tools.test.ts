@@ -12,7 +12,7 @@ const catalog: Catalog = {
     {
       id: "anatomy",
       name: { uk: "Анатомія" },
-      topics: [{ id: "topic1", num: "1", title: { uk: "Кістки" }, ns: ["1"] }],
+      topics: [{ id: "topic1", num: "1", title: { uk: "Кістки", en: "Bones" }, ns: ["1"] }],
     },
   ],
   exams: [],
@@ -23,7 +23,17 @@ const topic: TopicData = {
   subjectId: "anatomy",
   num: "1",
   title: { uk: "Кістки" },
-  questions: [{ id: "anatomy/topic1/1", n: "1", q: "Питання", o: ["А", "Б"], e: ["", ""], a: 0 }],
+  questions: [
+    {
+      id: "anatomy/topic1/1",
+      n: "1",
+      q: "Питання",
+      o: ["А", "Б"],
+      e: ["", ""],
+      a: 0,
+      en: { q: "Question", o: ["A", "B"], e: ["", ""] },
+    },
+  ],
 };
 
 interface Sent {
@@ -50,6 +60,14 @@ function fakeApi(sent: Sent[], status = 200): Fetch {
     if (status !== 200) return reply({ error: "your role cannot change content" }, status);
     if (url === `${API}/v1/catalog`) return reply(catalog);
     if (url === `${API}/v1/topics/anatomy/topic1`) return reply(topic);
+    if (url === `${API}/v1/topics/anatomy/big`) {
+      const questions = Array.from({ length: 45 }, (_, i) => ({
+        ...topic.questions[0],
+        id: `anatomy/big/${i + 1}`,
+        n: String(i + 1),
+      }));
+      return reply({ ...topic, id: "big", lesson: { uk: "Урок" }, questions });
+    }
     if (url.startsWith(`${API}/v1/topics/`)) return reply({ error: "topic not found" }, 404);
     if (url === `${API}/v1/admin/me`)
       return reply({ email: "bot@example.com", role: "editor", owner: false });
@@ -232,5 +250,114 @@ describe("MCP tools", () => {
     });
     expect(result).toEqual({ text: "created topic anatomy/topic2", isError: false });
     expect(sent.at(-1)?.body).toEqual({ num: "2", title: { uk: "М'язи" }, position: null });
+  });
+
+  describe("replace keeps what the call leaves out", () => {
+    const put = () => sent.find((s) => s.method === "PUT")?.body as Record<string, unknown>;
+
+    it("keeps the stored English version of a question", async () => {
+      const client = await connect(fakeApi(sent));
+      await callTool(client, "save_question", { ...newQuestion, n: "1", replace: true });
+      expect(put().en).toEqual({ q: "Question", o: ["A", "B"], e: ["", ""] });
+    });
+
+    it("removes the English version when en is null", async () => {
+      const client = await connect(fakeApi(sent));
+      await callTool(client, "save_question", { ...newQuestion, n: "1", en: null, replace: true });
+      expect(put().en).toBeNull();
+    });
+
+    it("refuses to keep an English version with another number of options", async () => {
+      const client = await connect(fakeApi(sent));
+      const result = await callTool(client, "save_question", {
+        ...newQuestion,
+        n: "1",
+        o: ["206", "300", "212"],
+        e: ["", "", ""],
+        replace: true,
+      });
+      expect(result.isError).toBe(true);
+      expect(result.text).toMatch(/has 2 options and the new one has 3: pass en, or en: null/);
+      expect(put()).toBeUndefined();
+    });
+
+    it("keeps the number and English title of a topic", async () => {
+      const client = await connect(fakeApi(sent));
+      const result = await callTool(client, "save_topic", {
+        subject: "anatomy",
+        topic: "topic1",
+        title: { uk: "Кістки скелета" },
+        replace: true,
+      });
+      expect(result).toEqual({ text: "replaced topic anatomy/topic1", isError: false });
+      expect(put()).toEqual({
+        num: "1",
+        title: { uk: "Кістки скелета", en: "Bones" },
+        position: null,
+      });
+    });
+
+    it("removes a topic number and English title given as null", async () => {
+      const client = await connect(fakeApi(sent));
+      await callTool(client, "save_topic", {
+        subject: "anatomy",
+        topic: "topic1",
+        num: null,
+        title: { uk: "Кістки", en: null },
+        replace: true,
+      });
+      expect(put()).toEqual({ num: null, title: { uk: "Кістки" }, position: null });
+    });
+  });
+
+  it("refuses an argument it does not know, so a typo is not lost", async () => {
+    const client = await connect(fakeApi(sent));
+    const result = await callTool(client, "save_question", { ...newQuestion, explanation: "x" });
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/explanation/);
+    expect(sent).toEqual([]);
+  });
+
+  it("returns a topic as compact JSON, a page of questions at a time", async () => {
+    const client = await connect(fakeApi(sent));
+    const first = await callTool(client, "get_topic", { subject: "anatomy", topic: "big" });
+    expect(first.text).not.toMatch(/\n/);
+    const page1 = JSON.parse(first.text);
+    expect(page1).toMatchObject({
+      id: "big",
+      lesson: { uk: "Урок" },
+      total: 45,
+      from: 0,
+      next: 20,
+    });
+    expect(page1.questions).toHaveLength(20);
+
+    const last = JSON.parse(
+      (await callTool(client, "get_topic", { subject: "anatomy", topic: "big", from: 40 })).text,
+    );
+    expect(last).toMatchObject({ total: 45, from: 40 });
+    expect(last).not.toHaveProperty("next");
+    expect(last).not.toHaveProperty("lesson");
+    expect(last.questions.map((q: { n: string }) => q.n)).toEqual(["41", "42", "43", "44", "45"]);
+  });
+
+  it("says where it looked when the API cannot be reached", async () => {
+    const client = await connect(async () => {
+      throw new TypeError("fetch failed", { cause: new Error("connect ECONNREFUSED") });
+    });
+    expect(await callTool(client, "whoami")).toEqual({
+      text:
+        "API error 503: could not reach the API at https://api.test (connect ECONNREFUSED). " +
+        "Is it running, and is MEDLIB_API_URL right?",
+      isError: true,
+    });
+  });
+
+  it("names the error code when Node gives no message", async () => {
+    const refused = Object.assign(new Error(""), { code: "ECONNREFUSED" });
+    const client = await connect(async () => {
+      throw new TypeError("fetch failed", { cause: new AggregateError([refused], "") });
+    });
+    expect((await callTool(client, "whoami")).text).toMatch(/\(ECONNREFUSED\)/);
   });
 });
