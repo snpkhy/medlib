@@ -1,3 +1,4 @@
+import { type ApiClient, ApiError, handleMcpRequest } from "@medlib/mcp";
 import {
   canEdit,
   canManageUsers,
@@ -439,6 +440,56 @@ async function authorize(db: D1Database, config: Config, editor: Editor): Promis
   return role ? { email, role, owner: email === config.owner } : null;
 }
 
+/**
+ * The content tools of the MCP server, run in-process as the signed-in caller: changes go through
+ * handleAdmin, so they are validated, role-checked and logged exactly like edits in the admin.
+ */
+function adminClient(
+  env: Env,
+  url: URL,
+  caller: Caller,
+  owner: string | null,
+  trace: Trace,
+): ApiClient {
+  async function change(method: "PUT" | "DELETE", path: string[], body?: unknown): Promise<void> {
+    const target = `admin/${path.map(encodeURIComponent).join("/")}`;
+    const request = new Request(new URL(`/v1/${target}`, url), {
+      method,
+      headers: { "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const note: Note = {};
+    let response: Response;
+    try {
+      response = await handleAdmin(request, env, path, caller, owner, note);
+    } catch (err) {
+      // As for any request: details to the log, only the request id to the caller.
+      await writeLog(env.DB, {
+        level: "error",
+        actor: caller.email,
+        method,
+        target,
+        status: 500,
+        message: err instanceof Error ? err.message : String(err),
+        details: err instanceof Error ? (err.stack ?? null) : null,
+        ...sinceStart(trace),
+      });
+      throw new ApiError(500, `something went wrong on the server (request ${trace.requestId})`);
+    }
+    await logAdminResult(env.DB, request, target, caller.email, response, note, trace);
+    if (!response.ok) {
+      throw new ApiError(response.status, (await reasonOf(response)) ?? `HTTP ${response.status}`);
+    }
+  }
+  return {
+    me: async () => caller,
+    catalog: () => content.getCatalog(env.DB),
+    topic: (subjectId, topicId) => content.getTopic(env.DB, subjectId, topicId),
+    put: (path, body) => change("PUT", path, body),
+    remove: (path) => change("DELETE", path),
+  };
+}
+
 export function createHandler(deps: Deps): ExportedHandler<Env> {
   return {
     async fetch(request, env): Promise<Response> {
@@ -472,6 +523,37 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
     },
   };
 
+  /** Access, then the users table: the caller of an admin or MCP request, or the answer to send. */
+  async function signIn(
+    request: Request,
+    env: Env,
+    url: URL,
+    target: string,
+    trace: Trace,
+  ): Promise<{ caller: Caller; owner: string | null } | { response: Response }> {
+    const config = parseConfig(env);
+    const editor = await authenticate(request, config, url, deps);
+    if ("response" in editor) return editor;
+    const caller = await authorize(env.DB, config, editor);
+    if (caller) return { caller, owner: config.owner };
+    await writeLog(env.DB, {
+      level: "warn",
+      actor: editor.email,
+      method: request.method,
+      target,
+      status: 403,
+      message: "signed in, but not a user of the admin",
+      ...sinceStart(trace),
+    });
+    // Say which account it was, so the person can ask an admin to add exactly that one.
+    return {
+      response: json(
+        { error: "not a user of the admin", email: editor.email },
+        { status: 403, ...noStore },
+      ),
+    };
+  }
+
   async function route(
     request: Request,
     env: Env,
@@ -487,31 +569,22 @@ export function createHandler(deps: Deps): ExportedHandler<Env> {
     }
 
     if (url.pathname === "/health" && request.method === "GET") return new Response("ok");
+
+    if (url.pathname === "/mcp") {
+      const signedIn = await signIn(request, env, url, target, trace);
+      if ("response" in signedIn) return signedIn.response;
+      const { caller, owner } = signedIn;
+      return handleMcpRequest(request, adminClient(env, url, caller, owner, trace));
+    }
+
     if (parts[0] !== "v1") return error(404, "not found");
 
     if (parts[1] === "admin") {
-      const config = parseConfig(env);
-      const editor = await authenticate(request, config, url, deps);
-      if ("response" in editor) return editor.response;
-      const caller = await authorize(env.DB, config, editor);
-      if (!caller) {
-        await writeLog(env.DB, {
-          level: "warn",
-          actor: editor.email,
-          method: request.method,
-          target,
-          status: 403,
-          message: "signed in, but not a user of the admin",
-          ...sinceStart(trace),
-        });
-        // Say which account it was, so the person can ask an admin to add exactly that one.
-        return json(
-          { error: "not a user of the admin", email: editor.email },
-          { status: 403, ...noStore },
-        );
-      }
+      const signedIn = await signIn(request, env, url, target, trace);
+      if ("response" in signedIn) return signedIn.response;
+      const { caller, owner } = signedIn;
       const note: Note = {};
-      const response = await handleAdmin(request, env, parts.slice(2), caller, config.owner, note);
+      const response = await handleAdmin(request, env, parts.slice(2), caller, owner, note);
       await logAdminResult(env.DB, request, target, caller.email, response, note, trace);
       return response;
     }

@@ -59,6 +59,8 @@ const config = {
     OWNER_EMAIL: value("OWNER_EMAIL"),
     // Optional: without it the study app cannot call /v1/me/* from a browser.
     APP_ORIGINS: value("APP_ORIGINS"),
+    // Optional: Access service tokens allowed in the admin, e.g. for the MCP server (apps/mcp).
+    ACCESS_SERVICE_TOKENS: value("ACCESS_SERVICE_TOKENS"),
   },
   d1_databases: [
     {

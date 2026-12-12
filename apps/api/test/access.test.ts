@@ -2,7 +2,23 @@ import { describe, expect, it } from "vitest";
 import { verifyAccessToken } from "../src/access";
 import { AUD, makeKey, NOW, sign, TEAM, validClaims } from "./helpers";
 
-const config = { teamDomain: TEAM, aud: AUD };
+const SERVICE_ID = "e367826f93b8d71185e03fe518aff3b4.access";
+const config = {
+  teamDomain: TEAM,
+  aud: AUD,
+  serviceTokens: new Map([[SERVICE_ID, "mcp@example.com"]]),
+};
+
+/** A service token's claims, as Access issues them: no email, the Client ID in common_name. */
+function serviceClaims(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return validClaims({
+    email: undefined,
+    type: "app",
+    sub: "",
+    common_name: SERVICE_ID,
+    ...overrides,
+  });
+}
 const key = await makeKey("k1");
 const other = await makeKey("k1");
 const keys = async () => [key.jwk];
@@ -57,6 +73,37 @@ describe("verifyAccessToken", () => {
 
   it("rejects a token without an email", async () => {
     const token = await sign(key, validClaims({ email: undefined }));
+    expect(await verifyAccessToken(token, config, keys, NOW)).toBeNull();
+  });
+
+  it("accepts a listed service token as the email it is mapped to", async () => {
+    const token = await sign(key, serviceClaims());
+    expect(await verifyAccessToken(token, config, keys, NOW)).toEqual({ email: "mcp@example.com" });
+  });
+
+  it("rejects a service token that is not listed", async () => {
+    const token = await sign(key, serviceClaims({ common_name: "other.access" }));
+    expect(await verifyAccessToken(token, config, keys, NOW)).toBeNull();
+  });
+
+  it("rejects a service token when none are listed", async () => {
+    const token = await sign(key, serviceClaims());
+    const none = { ...config, serviceTokens: new Map<string, string>() };
+    expect(await verifyAccessToken(token, none, keys, NOW)).toBeNull();
+  });
+
+  it("checks a service token like any other: signature, audience, expiry", async () => {
+    expect(
+      await verifyAccessToken(await sign(other, serviceClaims()), config, keys, NOW),
+    ).toBeNull();
+    const foreign = await sign(key, serviceClaims({ aud: ["someone-else"] }));
+    expect(await verifyAccessToken(foreign, config, keys, NOW)).toBeNull();
+    const expired = await sign(key, serviceClaims({ exp: NOW }));
+    expect(await verifyAccessToken(expired, config, keys, NOW)).toBeNull();
+  });
+
+  it("does not look up prototype keys as Client IDs", async () => {
+    const token = await sign(key, serviceClaims({ common_name: "constructor" }));
     expect(await verifyAccessToken(token, config, keys, NOW)).toBeNull();
   });
 });
