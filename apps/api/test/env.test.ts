@@ -41,7 +41,7 @@ describe("parseConfig", () => {
         OWNER_EMAIL: " Owner@Example.com ",
       }),
     ).toEqual({
-      access: { teamDomain: "https://t.cloudflareaccess.com", aud: "x" },
+      access: { teamDomain: "https://t.cloudflareaccess.com", aud: "x", serviceTokens: new Map() },
       devEditor: null,
       owner: "owner@example.com",
     });
@@ -52,6 +52,40 @@ describe("parseConfig", () => {
     expect(() => parseConfig(access)).toThrow(/OWNER_EMAIL must be set/);
     expect(() => parseConfig({ ...access, OWNER_EMAIL: "nobody" })).toThrow(/not an email/);
     expect(() => parseConfig({ DB, DEV_EDITOR_EMAIL: "dev@localhost" })).toThrow(/not an email/);
+  });
+
+  it("reads service tokens as Client ID = email pairs", () => {
+    const config = parseConfig({
+      DB,
+      ACCESS_TEAM_DOMAIN: "https://t.cloudflareaccess.com",
+      ACCESS_AUD: "x",
+      OWNER_EMAIL: "owner@example.com",
+      ACCESS_SERVICE_TOKENS: " abc.access = MCP@Example.com , def.access=ci@example.com,",
+    });
+    expect(config.access?.serviceTokens).toEqual(
+      new Map([
+        ["abc.access", "mcp@example.com"],
+        ["def.access", "ci@example.com"],
+      ]),
+    );
+  });
+
+  it("refuses malformed or duplicate service tokens, and service tokens without Access", () => {
+    const access = {
+      DB,
+      ACCESS_TEAM_DOMAIN: "https://t.cloudflareaccess.com",
+      ACCESS_AUD: "x",
+      OWNER_EMAIL: "owner@example.com",
+    };
+    for (const bad of ["abc.access", "abc.access=nobody", "=a@example.com", "a b=a@example.com"]) {
+      expect(() => parseConfig({ ...access, ACCESS_SERVICE_TOKENS: bad })).toThrow(/pairs/);
+    }
+    expect(() =>
+      parseConfig({ ...access, ACCESS_SERVICE_TOKENS: "a=x@example.com,a=y@example.com" }),
+    ).toThrow(/twice/);
+    expect(() => parseConfig({ DB, ACCESS_SERVICE_TOKENS: "a=x@example.com" })).toThrow(
+      /needs Access/,
+    );
   });
 
   it("refuses half a configuration", () => {

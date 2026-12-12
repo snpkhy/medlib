@@ -36,7 +36,8 @@ function decodeJson(part: string): Record<string, unknown> | null {
 }
 
 /**
- * Returns the editor for a valid token, or null for a missing, malformed, expired or foreign one.
+ * Returns the editor for a valid token, or null for a missing, malformed, expired or foreign one,
+ * and for a service token that is not in ACCESS_SERVICE_TOKENS.
  * `now` is in seconds.
  */
 export async function verifyAccessToken(
@@ -79,6 +80,12 @@ export async function verifyAccessToken(
   if (payload.iss !== config.teamDomain) return null;
   if (typeof payload.exp !== "number" || payload.exp <= now) return null;
   if (typeof payload.nbf === "number" && payload.nbf > now) return null;
-  if (typeof payload.email !== "string" || payload.email === "") return null;
-  return { email: payload.email };
+  if (typeof payload.email === "string" && payload.email !== "") return { email: payload.email };
+  // A service token has no email and carries its Client ID in common_name. Only listed tokens
+  // get in, acting as the email they are mapped to.
+  if (typeof payload.common_name === "string" && payload.common_name !== "") {
+    const email = config.serviceTokens.get(payload.common_name);
+    return email ? { email } : null;
+  }
+  return null;
 }

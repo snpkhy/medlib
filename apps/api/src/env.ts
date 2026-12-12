@@ -10,6 +10,12 @@ export interface Env {
   /** Application Audience (AUD) tag of the Access application in front of the admin. */
   ACCESS_AUD?: string;
   /**
+   * Access service tokens that may use the admin, for scripts such as the MCP server
+   * (apps/mcp): comma-separated `<client id>=<email>` pairs. A service token has no email of its
+   * own, so it acts as that email, which still needs a role in the admin. Empty = none.
+   */
+  ACCESS_SERVICE_TOKENS?: string;
+  /**
    * Local development only: lets the admin work without Access, as this editor. Honoured only
    * when Access is not configured and the request comes to localhost. Never set it in a deploy.
    */
@@ -25,6 +31,8 @@ export interface Env {
 export interface AccessConfig {
   teamDomain: string;
   aud: string;
+  /** Client ID of an allowed service token → the lower-cased email it acts as. */
+  serviceTokens: ReadonlyMap<string, string>;
 }
 
 /** Validated config derived from {@link Env}. */
@@ -44,12 +52,33 @@ function parseOwner(value: string | undefined): string | null {
   return owner;
 }
 
+/** Client IDs look like `<32 hex>.access`; allow any id without separators or spaces. */
+const CLIENT_ID = /^[A-Za-z0-9._-]{1,128}$/;
+
+function parseServiceTokens(value: string | undefined): Map<string, string> {
+  const tokens = new Map<string, string>();
+  for (const part of (value ?? "").split(",")) {
+    if (part.trim() === "") continue;
+    const [rawId = "", rawEmail = "", ...rest] = part.split("=");
+    const id = rawId.trim();
+    const email = normalizeEmail(rawEmail);
+    if (rest.length > 0 || !CLIENT_ID.test(id) || !email) {
+      throw new Error(`ACCESS_SERVICE_TOKENS must list <client id>=<email> pairs, got "${part}"`);
+    }
+    if (tokens.has(id)) throw new Error(`ACCESS_SERVICE_TOKENS lists "${id}" twice`);
+    tokens.set(id, email);
+  }
+  return tokens;
+}
+
 export function parseConfig(env: Env): Config {
   const owner = parseOwner(env.OWNER_EMAIL);
   const teamDomain = (env.ACCESS_TEAM_DOMAIN ?? "").trim().replace(/\/+$/, "");
   const aud = (env.ACCESS_AUD ?? "").trim();
   const devEditor = (env.DEV_EDITOR_EMAIL ?? "").trim();
+  const serviceTokens = parseServiceTokens(env.ACCESS_SERVICE_TOKENS);
   if (teamDomain === "" && aud === "") {
+    if (serviceTokens.size > 0) throw new Error("ACCESS_SERVICE_TOKENS needs Access to be set");
     if (devEditor === "") return { access: null, devEditor: null, owner };
     const email = normalizeEmail(devEditor);
     if (!email) throw new Error(`DEV_EDITOR_EMAIL is not an email address: "${devEditor}"`);
@@ -65,7 +94,7 @@ export function parseConfig(env: Env): Config {
     throw new Error(`ACCESS_TEAM_DOMAIN must be an https:// origin, got "${teamDomain}"`);
   }
   if (!owner) throw new Error("OWNER_EMAIL must be set together with Access");
-  return { access: { teamDomain, aud }, devEditor: null, owner };
+  return { access: { teamDomain, aud, serviceTokens }, devEditor: null, owner };
 }
 
 /** Settings of the `/v1/me/*` routes, used by the study app inside Telegram. */
