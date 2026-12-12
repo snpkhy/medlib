@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "medlib-admin": {
+      "command": "pnpm",
+      "args": ["--silent", "--dir", "apps/mcp", "start"]
+    }
+  }
+}

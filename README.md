@@ -34,6 +34,7 @@ apps/api/          content API (Cloudflare Worker + D1 + R2): subjects, topics, 
   migrations/      D1 migrations of the content database
   scripts/         seed from the app's JSON, wrangler config from environment variables
 apps/admin/        admin for editors (React + Vite), served by the content API at /admin/
+apps/mcp/          MCP server: lets Claude read and edit study content through the admin API
 packages/shared/   shared domain types, study content types and their validators
 ```
 
@@ -383,7 +384,8 @@ API. When the Access session ends, the admin asks the editor to reload the page.
 The database IDs and Access settings are not in git. `scripts/wrangler-config.mjs` writes
 `wrangler.<env>.json` (ignored by git) from environment variables, and every remote script runs it
 first. Set `CONTENT_DB_ID`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `OWNER_EMAIL` in the
-environment (CI) or in `apps/api/.env.dev` / `.env.production` (see `.env.example`).
+environment (CI) or in `apps/api/.env.dev` / `.env.production` (see `.env.example`), and
+optionally `ACCESS_SERVICE_TOKENS` for the MCP server (see below).
 
 1. `wrangler d1 create medlib-content-dev` (and `medlib-content-prod`); put the printed ID into
    `CONTENT_DB_ID`. `wrangler r2 bucket create medlib-media-dev` (and `medlib-media-prod`) for the
@@ -406,6 +408,36 @@ environment (CI) or in `apps/api/.env.dev` / `.env.production` (see `.env.exampl
    wrangler.dev.json` (`production` likewise). Never put the token in a file in git.
 4. In `apps/api`: `pnpm db:migrate:dev`, `pnpm db:seed:dev`, `pnpm deploy:dev` (the same with
    `prod` for production).
+
+### MCP server (`apps/mcp`)
+
+A local MCP server (stdio) that gives Claude tools to edit content through the admin API:
+`whoami`, `list_catalog`, `get_topic`, `save_subject`, `save_topic`, `save_question`,
+`delete_question` and `save_exam`. Lessons, users, and deleting subjects, topics or exams stay in
+the admin. The save tools check the input with the same validators as the API, and they refuse to
+overwrite an existing item unless the call says `replace: true`. The server tells Claude to enter
+only content the user gives it and never to invent questions, answers or explanations. Every change
+goes through the API, so it shows up in the admin's logs under the account the server acts as.
+
+`.mcp.json` registers it for Claude Code in this repo (Claude Code asks once whether to enable it).
+For Claude Desktop, add the same command to its config: `pnpm --silent --dir <repo>/apps/mcp start`.
+
+Settings come from the environment or from `apps/mcp/.env` (see `apps/mcp/.env.example`):
+
+- **Local** (default): start `pnpm dev:api` with `apps/api/.dev.vars`; the server calls
+  `http://localhost:8788` and acts as `DEV_EDITOR_EMAIL`. No token needed.
+- **Deployed API** (set up by a person; start with dev, not production):
+  1. In Zero Trust → Access → Service credentials, create a service token. Keep its secret only in
+     `apps/mcp/.env` (ignored by git).
+  2. In the admin's Access application, add a policy with the **Service Auth** action that
+     includes that token.
+  3. Set `ACCESS_SERVICE_TOKENS=<client id>=<email>` for the API (`apps/api/.env.dev`) and deploy.
+     A service token has no email of its own; the API lets it in only if its Client ID is listed,
+     and then it acts as that email.
+  4. Add that email in the admin under "Користувачі" with the **editor** role, not admin.
+  5. In `apps/mcp/.env` set `MEDLIB_API_URL` to the API's `https://` origin and
+     `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`. The server sends the token only over
+     https and never follows redirects.
 
 ## CI/CD
 

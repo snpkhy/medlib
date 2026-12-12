@@ -14,6 +14,7 @@ exams, a 3D atlas and calculators. The users are Ukrainian medical students.
 | `apps/miniapp`    | React + Vite static app. One build runs as a Telegram Mini App and a website |
 | `apps/api`        | Content API on Cloudflare Workers with D1: subjects, topics, questions       |
 | `apps/admin`      | React + Vite admin for editors, served by the API Worker at `/admin/`        |
+| `apps/mcp`        | Local MCP server: Claude edits study content through the admin API           |
 | `packages/shared` | Code shared by the apps, including the study content types                   |
 
 ## Commands
