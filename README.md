@@ -34,7 +34,7 @@ apps/api/          content API (Cloudflare Worker + D1 + R2): subjects, topics, 
   migrations/      D1 migrations of the content database
   scripts/         seed from the app's JSON, wrangler config from environment variables
 apps/admin/        admin for editors (React + Vite), served by the content API at /admin/
-apps/mcp/          MCP server: lets Claude read and edit study content through the admin API
+apps/mcp/          MCP tools for Claude to edit study content: stdio server, and /mcp in the API Worker
 packages/shared/   shared domain types, study content types and their validators
 ```
 
@@ -411,22 +411,46 @@ optionally `ACCESS_SERVICE_TOKENS` for the MCP server (see below).
 
 ### MCP server (`apps/mcp`)
 
-A local MCP server (stdio) that gives Claude tools to edit content through the admin API:
-`whoami`, `list_catalog`, `get_topic`, `save_subject`, `save_topic`, `save_question`,
-`delete_question` and `save_exam`. Lessons, users, and deleting subjects, topics or exams stay in
-the admin. The save tools check the input with the same validators as the API, and they refuse to
-overwrite an existing item unless the call says `replace: true`. The server tells Claude to enter
-only content the user gives it and never to invent questions, answers or explanations. Every change
-goes through the API, so it shows up in the admin's logs under the account the server acts as.
+An MCP server that gives Claude tools to edit content: `whoami`, `list_catalog`, `get_topic`,
+`save_subject`, `save_topic`, `save_question`, `delete_question` and `save_exam`. Lessons, users,
+and deleting subjects, topics or exams stay in the admin. The save tools check the input with the
+same validators as the API, and they refuse to overwrite an existing item unless the call says
+`replace: true`. The server tells Claude to enter only content the user gives it and never to
+invent questions, answers or explanations. Every change goes through the admin's own handlers, so
+it is role-checked and shows up in the admin's logs under the account that made it.
 
-`.mcp.json` registers it for Claude Code in this repo (Claude Code asks once whether to enable it).
-For Claude Desktop, add the same command to its config: `pnpm --silent --dir <repo>/apps/mcp start`.
+The same tools run in two ways:
 
-Settings come from the environment or from `apps/mcp/.env` (see `apps/mcp/.env.example`):
+**Hosted, at `<api host>/mcp`.** The API Worker serves the MCP server over Streamable HTTP
+(stateless, JSON answers). It signs in exactly like `/v1/admin`: Cloudflare Access in front, the
+Worker checks `Cf-Access-Jwt-Assertion`, and the caller's email needs a role in the admin. Each
+editor acts as themselves, with their own role. Without Access configured it answers 503, except
+on localhost with `DEV_EDITOR_EMAIL` (try it with `pnpm dev:api` and
+`http://localhost:8788/mcp`). Setup, done by a person, on dev first:
 
-- **Local** (default): start `pnpm dev:api` with `apps/api/.dev.vars`; the server calls
+1. In the admin's Access application, add the path `<host>/mcp`. The Worker accepts only that
+   application's AUD tag, so it has to be the same application.
+2. In that application's advanced settings, turn on **Managed OAuth**. Access then acts as the
+   OAuth server for MCP clients: they get a `401` with a pointer to its metadata instead of a
+   login redirect, and the editor signs in with Google in the browser. If you allow dynamic client
+   registration with a list of redirect URIs, add the client's callback (for claude.ai, check the
+   current one in Cloudflare's MCP portal docs).
+3. Deploy, then add the connector in the client: in Claude Code
+   `claude mcp add --transport http medlib https://<host>/mcp`, in claude.ai a custom connector
+   with that URL.
+
+Cloudflare's docs do not say whether Managed OAuth is on the Zero Trust free plan; check in the
+dashboard. Per the docs only non-browser clients get the `401`, so the admin page in a browser
+should work as before; check that on dev.
+
+**Local, over stdio.** `.mcp.json` registers it for Claude Code in this repo (Claude Code asks once
+whether to enable it). For Claude Desktop, add the same command to its config:
+`pnpm --silent --dir <repo>/apps/mcp start`. It calls the API over HTTP. Settings come from the
+environment or from `apps/mcp/.env` (see `apps/mcp/.env.example`):
+
+- **Local API** (default): start `pnpm dev:api` with `apps/api/.dev.vars`; the server calls
   `http://localhost:8788` and acts as `DEV_EDITOR_EMAIL`. No token needed.
-- **Deployed API** (set up by a person; start with dev, not production):
+- **Deployed API**, when the hosted route is not an option (set up by a person, dev first):
   1. In Zero Trust → Access → Service credentials, create a service token. Keep its secret only in
      `apps/mcp/.env` (ignored by git).
   2. In the admin's Access application, add a policy with the **Service Auth** action that

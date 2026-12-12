@@ -54,7 +54,8 @@ export function createClient(config: Config, fetchFn: Fetch = fetch): ApiClient 
     };
     if (body !== undefined) init.body = JSON.stringify(body);
     const response = await fetchFn(url, init);
-    if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+    // Node returns the 3xx itself; a browser-style fetch would give an opaque status 0.
+    if (response.status === 0 || (response.status >= 300 && response.status < 400)) {
       throw new ApiError(
         401,
         "Cloudflare Access asked for a login: set an allowed service token " +

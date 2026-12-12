@@ -18,6 +18,7 @@
     "deploy:prod": "pnpm --filter @medlib/admin build && node scripts/wrangler-config.mjs production --assets && wrangler deploy --config wrangler.production.json"
   },
   "dependencies": {
+    "@medlib/mcp": "workspace:*",
     "@medlib/shared": "workspace:*"
   },
   "devDependencies": {

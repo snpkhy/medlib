@@ -209,6 +209,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@medlib/mcp':
+        specifier: workspace:*
+        version: link:../mcp
       '@medlib/shared':
         specifier: workspace:*
         version: link:../../packages/shared
