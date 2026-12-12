@@ -102,9 +102,31 @@ them** when they disagree.
   person asks for that exact step.
 - Never use the production bot or database for development.
 
+## Product brain
+
+[`snpkhy/medlib-brain`](https://github.com/snpkhy/medlib-brain) is the product's shared memory: what
+medlib is, why it is built this way, and the traps we hit. Keep it cloned next to this repo
+(`../medlib-brain`; clone it if it is missing). Its own `AGENTS.md` says how to write pages.
+
+- **Before a task:** `git -C ../medlib-brain pull`, then read `../medlib-brain/wiki/index.md` and the
+  pages that touch the task, `wiki/gotchas/` first.
+- **With every change here,** update the brain if the change alters behaviour, a flow, the
+  architecture, the content model, a term, the product status, or made a decision or hit a trap
+  worth remembering. Use its `brain-capture` skill.
+- **Two pull requests, linked.** The brain change goes on a branch with **the same name** as the
+  branch here and gets its own pull request in `medlib-brain`. Each pull request links the other
+  (the `create-pr` skill does this). A person merges the brain one when this one is merged, and
+  closes it if this one is closed.
+- **Nothing to record** (a pure refactor, formatting, a dependency bump): no brain pull request,
+  and the pull request here says `Brain: no change` with the reason.
+- The code wins: if a brain page disagrees with the code, fix the page in the same brain pull
+  request.
+
 ## Done means
 
 1. `pnpm check` passes.
 2. For a change you can see in the app, you opened it in a browser in both themes and both
    languages.
 3. `README.md` still describes how things work.
+4. The brain is updated in a linked `medlib-brain` pull request, or the pull request says
+   `Brain: no change` and why.

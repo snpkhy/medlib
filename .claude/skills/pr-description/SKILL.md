@@ -34,6 +34,11 @@ Then the things a reviewer must know:
 - **Follow-ups**: what is left for the next pull request, on purpose.
 - **Steps for a person**: settings, secrets, migrations or deploys that someone has to do.
 
+### Brain
+
+The `Brain:` line links the `medlib-brain` pull request on the same branch name, or says
+`no change:` and why (for example "formatting only"). Never leave it empty.
+
 ### How it was checked
 
 Evidence, not intentions:
