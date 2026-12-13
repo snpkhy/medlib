@@ -267,10 +267,10 @@ Access only for `ADMIN_IDS` (middleware). Commands:
 
 Middleware `membership.ts` runs for all user updates in private chats (except admins):
 
-1. Look up `user_id` in `membership_cache`; if the entry is newer than `MEMBERSHIP_TTL_SECONDS`, use it.
+1. Look up `user_id` in `membership_cache`; if the entry is newer than `MEMBERSHIP_TTL_SECONDS`, use it. Only a member entry is reused: a non-member is asked about again, so a user who has just joined gets in at once.
 2. Otherwise call `getChatMember(CHANNEL_ID, user_id)`. Member = status `creator`, `administrator`, `member`, or `restricted` with `is_member = true`.
 3. Store the result in the cache.
-4. Not a member → message "Бот доступний лише учасникам каналу" (The bot is available to channel members only); the update is not processed further.
+4. Not a member → message "Бот доступний лише учасникам каналу" (The bot is available to channel members only) with how to join; the update is not processed further. A user Telegram does not know in the channel (`400 user not found`) is not a member.
 
 The bot must be a channel admin for this to work.
 
