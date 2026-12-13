@@ -273,6 +273,7 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
 | `GET /v1/admin/users`                          | admins   | `{owner, users}`                           |
 | `PUT`/`DELETE /v1/admin/users/<email>`         | admins   | give a role (`{role}`) or take access away |
 | `PUT`/`DELETE /v1/admin/subjects/<id>`         | editors  | create, update or delete a subject         |
+| `PUT /v1/admin/subjects/<id>/courses`          | editors  | the courses of a subject: `{courses}`      |
 | `PUT`/`DELETE /v1/admin/topics/<s>/<t>`        | editors  | a topic of a subject                       |
 | `PUT`/`DELETE /v1/admin/questions/<s>/<t>/<n>` | editors  | a question: `{q, o, e, a, en?, position?}` |
 | `PUT`/`DELETE /v1/admin/exams/<id>`            | editors  | a mock exam: `{name, subjects, position?}` |
@@ -289,6 +290,11 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
   `#`/`##` headings, `-` and `1.` lists, `>` notes, `**bold**`, `*italic*`, `https://` links, and
   `![caption](media/<key>)` pictures. Both apps parse it and render React elements, never HTML.
   A topic with a lesson gets `lesson: true` in the catalog and `lesson: {uk, en?}` in its file.
+- **Courses.** A subject is taught on one or more courses (years of study 1–6), or on none yet.
+  `PUT .../courses` replaces the whole list (`{courses: [1, 2]}`; `[]` takes the subject off every
+  course). The catalog gives a subject `courses` only when it is on at least one course, so the
+  static files, which have no courses, keep the same shape. Editors set courses in the admin;
+  the migration leaves existing subjects on no course.
 - **Pictures** of lessons live in the R2 bucket bound as `MEDIA` (`medlib-media-dev` /
   `medlib-media-prod`; locally Wrangler keeps it on disk). PNG, JPEG, WebP or GIF up to 2 MB, checked
   by their first bytes; SVG is refused. A picture is named by its SHA-256, so the same file uploaded
@@ -365,7 +371,8 @@ empty (deploys never include it), and `OWNER_EMAIL`. With both the same you are 
 
 A small React app for editors: subjects, topics, questions with their options and explanations
 (Ukrainian, with an optional English version), the lesson of each topic with a live preview and
-picture upload, mock exams, logs, and, for admins, users and roles.
+picture upload, mock exams, which subjects are taught on which course, logs, and, for admins,
+users and roles.
 It has a side menu (a drawer on phones), a light and a dark theme (or follows the system), a
 sign-out link, and Ukrainian and English texts (`src/lib/texts.ts`; every text needs both).
 
@@ -415,8 +422,8 @@ An MCP server that gives Claude tools to edit content: `whoami`, `list_catalog`,
 `save_subject`, `save_topic`, `save_question`, `delete_question` and `save_exam`. Lessons, users,
 and deleting subjects, topics or exams stay in the admin. The save tools check the input with the
 same validators as the API, and they refuse to overwrite an existing item unless the call says
-`replace: true`. On replace, an English text, topic number or place the call leaves out keeps
-its stored value; `null` removes it. Unknown arguments are refused, so a typo reaches Claude as an
+`replace: true`. `save_subject` also takes the subject's `courses`. On replace, an English text,
+topic number, place or list of courses the call leaves out keeps its stored value; `null` removes it. Unknown arguments are refused, so a typo reaches Claude as an
 error. `get_topic` returns 20 questions a page (`from`, `limit`, `next`), because a whole large
 topic can be too long for one tool result. The server tells Claude to enter only content the user
 gives it and never to invent questions, answers or explanations. Every change goes through the
