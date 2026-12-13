@@ -12,3 +12,12 @@ export function isMessageGone(err: unknown): boolean {
 export function isUnknownUser(err: unknown): boolean {
   return err instanceof GrammyError && err.error_code === 400 && NO_USER.test(err.description);
 }
+
+/** The edit would leave the message as it is, e.g. after a double tap. */
+export function isNotModified(err: unknown): boolean {
+  return (
+    err instanceof GrammyError &&
+    err.error_code === 400 &&
+    /message is not modified/i.test(err.description)
+  );
+}
