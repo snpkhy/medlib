@@ -1,13 +1,18 @@
 import { Bot } from "grammy";
 import type { Config } from "./env";
+import { registerAdmin } from "./handlers/admin";
+import { registerChannel } from "./handlers/channel";
 import { registerStart } from "./handlers/start";
 import { texts } from "./texts";
 
-export function createBot(config: Config): Bot {
+export function createBot(config: Config, db: D1Database): Bot {
   const bot = new Bot(config.botToken);
 
-  // The bot works in private chats only (channel posts are handled separately in phase 2).
+  registerChannel(bot, config, db);
+
+  // Everything users send is handled in private chats only.
   const privateChats = bot.chatType("private");
+  registerAdmin(privateChats);
   registerStart(privateChats, config);
 
   bot.catch(async (err) => {

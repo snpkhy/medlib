@@ -1,0 +1,176 @@
+import { env } from "cloudflare:workers";
+import type { Message, Update } from "grammy/types";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createBot } from "../src/bot";
+import { parseConfig } from "../src/env";
+import { texts } from "../src/texts";
+
+const CHANNEL = -1001;
+const ADMIN = 7;
+
+async function send(update: Omit<Update, "update_id">) {
+  const config = parseConfig({ ...env, CHANNEL_ID: `${CHANNEL}`, ADMIN_IDS: `${ADMIN}` });
+  const bot = createBot(config, env.DB);
+  bot.botInfo = { id: 1, is_bot: true, first_name: "B", username: "b" } as typeof bot.botInfo;
+  const calls: { method: string; payload: Record<string, unknown> }[] = [];
+  bot.api.config.use(async (_prev, method, payload) => {
+    calls.push({ method, payload: payload as Record<string, unknown> });
+    return { ok: true, result: true } as never;
+  });
+  await bot.handleUpdate({ update_id: 1, ...update });
+  return calls;
+}
+
+function captioned(caption: string) {
+  const caption_entities = [...caption.matchAll(/#[\p{L}\p{N}_]+/gu)].map((m) => ({
+    type: "hashtag" as const,
+    offset: m.index,
+    length: m[0].length,
+  }));
+  return { caption, caption_entities };
+}
+const doc = (name: string) => ({
+  document: { file_id: `id-${name}`, file_unique_id: `u-${name}`, file_name: name },
+});
+const chat = { id: CHANNEL, type: "channel" as const, title: "Канал" };
+const post = (message_id: number, content: Partial<Message>) =>
+  send({ channel_post: { message_id, date: 0, chat, ...content } as never });
+const edit = (message_id: number, content: Partial<Message>) =>
+  send({ edited_channel_post: { message_id, date: 0, edit_date: 1, chat, ...content } as never });
+
+async function rows() {
+  const { results } = await env.DB.prepare(
+    `SELECT m.message_id AS id, m.course, m.type, s.slug AS subject, m.tags, m.title, m.caption,
+            m.file_id AS file, m.media_group_id AS album
+     FROM materials m LEFT JOIN subjects s ON s.id = m.subject_id ORDER BY m.message_id`,
+  ).all<Record<string, unknown>>();
+  return results;
+}
+const meta = async () =>
+  (await rows()).map((r) => [r.id, r.course, r.subject, r.type, r.tags] as const);
+async function found(query: string) {
+  const { results } = await env.DB.prepare(
+    `SELECT m.message_id AS id FROM materials_fts JOIN materials m ON m.id = materials_fts.rowid
+     WHERE materials_fts MATCH ? ORDER BY m.message_id`,
+  )
+    .bind(query)
+    .all<{ id: number }>();
+  return results.map((r) => r.id);
+}
+
+const TAGGED = "Кістки черепа #2курс #анатомія #лекція";
+const tagged = (id: number) => [id, 2, "anatomy", "lecture", "[]"];
+const bare = (id: number) => [id, null, null, null, "[]"];
+
+beforeEach(async () => {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM materials"),
+    env.DB.prepare("DELETE FROM materials_fts"),
+  ]);
+});
+
+describe("channel posts", () => {
+  it("indexes a document with metadata from the hashtags", async () => {
+    await post(1, { ...doc("skull.pdf"), ...captioned(`${TAGGED} #крок`) });
+    expect(await rows()).toEqual([
+      {
+        id: 1,
+        course: 2,
+        subject: "anatomy",
+        type: "lecture",
+        tags: '["крок"]',
+        title: "skull.pdf",
+        caption: "Кістки черепа",
+        file: "id-skull.pdf",
+        album: null,
+      },
+    ]);
+  });
+
+  it("takes the largest photo and the first line of the caption as the title", async () => {
+    const size = (id: string, width: number) => ({
+      file_id: id,
+      file_unique_id: id,
+      width,
+      height: width,
+    });
+    await post(1, {
+      photo: [size("big", 800), size("small", 90)],
+      ...captioned("#анат\nСхема"),
+    });
+    expect(await rows()).toMatchObject([{ file: "big", title: "Схема", caption: "Схема" }]);
+  });
+
+  it("indexes a text-only post, cutting a long title to 120 characters", async () => {
+    await post(1, { text: `${"а".repeat(130)}\nдалі` });
+    expect(await rows()).toMatchObject([{ file: null, title: "а".repeat(120) }]);
+  });
+
+  it("ignores other chats and service messages", async () => {
+    await send({
+      channel_post: { message_id: 1, date: 0, chat: { ...chat, id: -2 }, text: "x" } as never,
+    });
+    await post(2, { new_chat_title: "Нова назва" });
+    expect(await rows()).toEqual([]);
+  });
+
+  it("re-parses an edited post and updates the search index", async () => {
+    await post(1, { ...doc("a.pdf"), ...captioned(TAGGED) });
+    await edit(1, { ...doc("a.pdf"), ...captioned("#3курс #фарма") });
+    expect(await meta()).toEqual([[1, 3, "pharmacology", null, "[]"]]);
+    expect(await found("анат*")).toEqual([]);
+    expect(await found("фармак*")).toEqual([1]);
+  });
+});
+
+describe("albums", () => {
+  const item = (id: number, caption?: string) =>
+    post(id, { media_group_id: "g", ...doc(`${id}.pdf`), ...(caption ? captioned(caption) : {}) });
+  const editItem = (id: number, caption: string) =>
+    edit(id, { media_group_id: "g", ...doc(`${id}.pdf`), ...captioned(caption) });
+
+  it("copies the caption of the first item to the later ones", async () => {
+    await item(1, TAGGED);
+    await item(2);
+    await item(3);
+    expect(await meta()).toEqual([tagged(1), tagged(2), tagged(3)]);
+    expect(await found("анат*")).toEqual([1, 2, 3]);
+  });
+
+  it("updates the whole album when the caption arrives later", async () => {
+    await item(1);
+    await item(2, TAGGED);
+    await item(3, "Частина 3");
+    expect(await meta()).toEqual([tagged(1), tagged(2), tagged(3)]);
+    expect(await found("анат*")).toEqual([1, 2, 3]);
+  });
+
+  it("updates the whole album when the caption is edited", async () => {
+    await item(1, TAGGED);
+    await item(2);
+    await editItem(1, "#3курс #фарма");
+    const pharma = (id: number) => [id, 3, "pharmacology", null, "[]"];
+    expect(await meta()).toEqual([pharma(1), pharma(2)]);
+  });
+
+  it("clears the whole album when the hashtags are removed", async () => {
+    await item(1, TAGGED);
+    await item(2);
+    await editItem(1, "Кістки черепа");
+    expect(await meta()).toEqual([bare(1), bare(2)]);
+    expect(await found("анат*")).toEqual([]);
+  });
+});
+
+describe("posts without a subject", () => {
+  it("tells the admins once per new post or album, not on edits", async () => {
+    const first = await post(1, { media_group_id: "g", ...doc("1.pdf") });
+    const second = await post(2, { media_group_id: "g", ...doc("2.pdf") });
+    const edited = await edit(1, { media_group_id: "g", ...doc("1.pdf") });
+    expect(first).toMatchObject([
+      { method: "sendMessage", payload: { chat_id: ADMIN, text: texts.noSubject(1) } },
+    ]);
+    expect(JSON.stringify(first[0]?.payload.reply_markup)).toContain("a:tag:1");
+    expect([...second, ...edited]).toEqual([]);
+  });
+});

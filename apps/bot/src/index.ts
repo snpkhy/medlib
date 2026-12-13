@@ -13,7 +13,7 @@ async function handleWebhook(request: Request, env: Env): Promise<Response> {
     return new Response("unauthorized", { status: 401 });
   }
 
-  const bot = createBot(config);
+  const bot = createBot(config, env.DB);
   const handle = webhookCallback(bot, "cloudflare-mod", {
     secretToken: config.webhookSecret,
   });

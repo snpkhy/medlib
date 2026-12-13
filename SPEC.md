@@ -150,6 +150,7 @@ CREATE TABLE materials (
   tags             TEXT NOT NULL DEFAULT '[]', -- JSON array of unrecognized hashtags
   is_hidden        INTEGER NOT NULL DEFAULT 0, -- hidden by an admin
   is_deleted       INTEGER NOT NULL DEFAULT 0, -- post is gone from the channel
+  has_hashtags     INTEGER NOT NULL DEFAULT 0, -- the album copies this post's metadata (0003)
   created_at       TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
 );

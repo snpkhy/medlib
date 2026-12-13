@@ -28,6 +28,8 @@ export const texts = {
   notMember: "🔒 Бот доступний лише учасникам каналу",
   genericError: "Щось пішло не так, спробуй ще раз",
   comingSoon: "🚧 Скоро буде",
+  noSubject: (messageId: number) => `⚠️ Пост #${messageId} без предмета`,
+  assignSubject: "🏷 Призначити предмет",
   commands: {
     start: "Головне меню",
     search: "Пошук матеріалів",
