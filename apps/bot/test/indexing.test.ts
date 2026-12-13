@@ -140,6 +140,18 @@ describe("channel posts", () => {
     expect(calls).toEqual([]);
   });
 
+  it("still indexes when a subject has malformed aliases", async () => {
+    await env.DB.prepare(
+      "INSERT INTO subjects (slug, name, aliases) VALUES ('broken', 'Broken', 'oops')",
+    ).run();
+    try {
+      await post(1, { ...doc("skull.pdf"), ...captioned(TAGGED) });
+      expect(await meta()).toEqual([tagged(1)]);
+    } finally {
+      await env.DB.prepare("DELETE FROM subjects WHERE slug = 'broken'").run();
+    }
+  });
+
   it("re-parses an edited post and updates the search index", async () => {
     await post(1, { ...doc("a.pdf"), ...captioned(TAGGED) });
     await edit(1, { ...doc("a.pdf"), ...captioned("#3курс #фарма") });
