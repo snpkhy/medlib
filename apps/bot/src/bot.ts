@@ -3,6 +3,7 @@ import type { Config } from "./env";
 import { registerAccess } from "./handlers/access";
 import { registerAdmin } from "./handlers/admin";
 import { registerChannel } from "./handlers/channel";
+import { registerDelivery } from "./handlers/delivery";
 import { registerStart } from "./handlers/start";
 import { texts } from "./texts";
 
@@ -30,6 +31,7 @@ export function createBot(config: Config, db: D1Database): Bot {
   // Before the commands, so a forwarded post that starts with one is imported, not run.
   registerAdmin(privateChats, config, db);
   registerStart(privateChats, config);
+  registerDelivery(privateChats, config, db);
 
   return bot;
 }

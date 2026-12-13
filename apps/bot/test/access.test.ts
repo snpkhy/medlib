@@ -95,6 +95,13 @@ async function addMaterial(messageId: number, album: string | null = null): Prom
   return row.id;
 }
 
+async function deleted() {
+  const { results } = await env.DB.prepare(
+    "SELECT message_id FROM materials WHERE is_deleted = 1 ORDER BY message_id",
+  ).all<{ message_id: number }>();
+  return results.map((r) => r.message_id);
+}
+
 beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM materials"),
@@ -199,5 +206,85 @@ describe("access control", () => {
     const calls = await send(tap(USER, `d:${id}`), { getChatMember: ok(member("kicked")) });
     expect(methods(calls)).toEqual(["getChatMember", "answerCallbackQuery", "sendMessage"]);
     expect(calls[2]?.payload).toMatchObject({ text: texts.notMember });
+  });
+});
+
+describe("delivery", () => {
+  it("copies a single post from the channel with protect_content", async () => {
+    const id = await addMaterial(5);
+    const calls = await send(tap(USER, `d:${id}`), asMember);
+    expect(calls.slice(1)).toEqual([
+      { method: "answerCallbackQuery", payload: { callback_query_id: "cb" } },
+      {
+        method: "copyMessage",
+        payload: { chat_id: USER, from_chat_id: CHANNEL, message_id: 5, protect_content: true },
+      },
+    ]);
+  });
+
+  it("does not protect the copy when PROTECT_CONTENT is false", async () => {
+    const id = await addMaterial(5);
+    const calls = await send(tap(USER, `d:${id}`), asMember, { PROTECT_CONTENT: "false" });
+    expect(calls.at(-1)?.payload).toMatchObject({ protect_content: false });
+  });
+
+  it("copies a whole album in order whichever item was tapped", async () => {
+    await addMaterial(7, "alb");
+    const second = await addMaterial(8, "alb");
+    await addMaterial(6, "alb");
+    await addMaterial(9, "other");
+    const copied = { copyMessages: ok([{ message_id: 1 }, { message_id: 2 }, { message_id: 3 }]) };
+    const calls = await send(tap(USER, `d:${second}`), { ...asMember, ...copied });
+    expect(calls.at(-1)).toEqual({
+      method: "copyMessages",
+      payload: {
+        chat_id: USER,
+        from_chat_id: CHANNEL,
+        message_ids: [6, 7, 8],
+        protect_content: true,
+      },
+    });
+  });
+
+  it("marks a post deleted from the channel and stops offering it", async () => {
+    const id = await addMaterial(5);
+    const gone = { copyMessage: fail(400, "Bad Request: message to copy not found") };
+    const calls = await send(tap(USER, `d:${id}`), { ...asMember, ...gone });
+    expect(calls.at(-1)).toMatchObject({
+      method: "sendMessage",
+      payload: { chat_id: USER, text: texts.materialGone },
+    });
+    expect(await deleted()).toEqual([5]);
+
+    const again = await send(tap(USER, `d:${id}`), asMember);
+    expect(methods(again)).toEqual(["answerCallbackQuery", "sendMessage"]);
+    expect(again.at(-1)?.payload).toMatchObject({ text: texts.materialGone });
+  });
+
+  it("marks the whole album deleted when none of its posts can be copied", async () => {
+    const id = await addMaterial(6, "alb");
+    await addMaterial(7, "alb");
+    await addMaterial(9);
+    await send(tap(USER, `d:${id}`), { ...asMember, copyMessages: ok([]) });
+    expect(await deleted()).toEqual([6, 7]);
+  });
+
+  it("does not send a hidden or unknown material", async () => {
+    const id = await addMaterial(5);
+    await env.DB.prepare("UPDATE materials SET is_hidden = 1").run();
+    for (const data of [`d:${id}`, "d:999"]) {
+      const calls = await send(tap(USER, data), asMember);
+      expect(calls.at(-1)?.payload).toMatchObject({ text: texts.materialGone });
+    }
+  });
+
+  it("keeps the material and reports a neutral error on any other Telegram failure", async () => {
+    const id = await addMaterial(5);
+    const calls = await send(tap(USER, `d:${id}`), {
+      ...asMember,
+      copyMessage: fail(429, "Too Many Requests: retry after 5"),
+    });
+    expect(calls.at(-1)?.payload).toMatchObject({ text: texts.genericError });
+    expect(await deleted()).toEqual([]);
   });
 });

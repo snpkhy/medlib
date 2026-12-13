@@ -30,6 +30,7 @@ export const texts = {
     "",
     "Попроси в адміністратора каналу посилання-запрошення, приєднайся й натисни /start ще раз.",
   ].join("\n"),
+  materialGone: "😕 Цей матеріал більше недоступний",
   genericError: "Щось пішло не так, спробуй ще раз",
   comingSoon: "🚧 Скоро буде",
   noSubject: (messageId: number) => `⚠️ Пост #${messageId} без предмета`,
