@@ -11,7 +11,7 @@ Full specification: [SPEC.md](SPEC.md).
 | Phase | Scope                                                                                   | Status |
 | ----- | --------------------------------------------------------------------------------------- | ------ |
 | 1     | Skeleton: monorepo, wrangler envs, `/health`, `/webhook`, `/start`, migrations, scripts | ✅     |
-| 2     | Indexing channel posts, hashtags, import by forwarding                                  | ⏳     |
+| 2     | Indexing channel posts, hashtags, import by forwarding                                  | ✅     |
 | 3     | Access control and delivery                                                             | ⏳     |
 | 4     | Catalog navigation                                                                      | ⏳     |
 | 5     | Search (FTS5)                                                                           | ⏳     |
@@ -171,6 +171,17 @@ A quick tunnel gets a new address on every start. After a restart update `MINIAP
 the tunnel runs, so stop the tunnels when you are done.
 
 Logs of the deployed dev Worker: `pnpm --filter @medlib/bot exec wrangler tail --env dev`.
+
+## Indexing materials
+
+Every new or edited channel post is indexed. Its hashtags set the course (`#2курс` or `#курс2`),
+the type (`#лекція`, `#методичка`, `#тести`, …) and the subject (slug or alias, `#анатомія`,
+`#фарма`); the rest are kept as tags. A caption on one post of an album applies to all of it. See
+[SPEC.md](SPEC.md) §7.2.
+
+The bot cannot read channel history: an admin (`ADMIN_IDS`) imports old posts by forwarding them
+to it. It reacts 👍, or 🤔 when the post has no subject. A post that the channel itself forwarded
+from elsewhere keeps its first source, so it cannot be imported this way.
 
 ## Study app (`apps/miniapp`)
 

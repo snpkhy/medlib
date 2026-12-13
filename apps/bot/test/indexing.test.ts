@@ -37,6 +37,22 @@ const post = (message_id: number, content: Partial<Message>) =>
   send({ channel_post: { message_id, date: 0, chat, ...content } as never });
 const edit = (message_id: number, content: Partial<Message>) =>
   send({ edited_channel_post: { message_id, date: 0, edit_date: 1, chat, ...content } as never });
+const forward = (from: number, originalId: number, content: Partial<Message>, origin = CHANNEL) =>
+  send({
+    message: {
+      message_id: 100,
+      date: 0,
+      chat: { id: from, type: "private", first_name: "A" },
+      from: { id: from, is_bot: false, first_name: "A" },
+      forward_origin: {
+        type: "channel",
+        date: 0,
+        chat: { ...chat, id: origin },
+        message_id: originalId,
+      },
+      ...content,
+    } as never,
+  });
 
 async function rows() {
   const { results } = await env.DB.prepare(
@@ -172,5 +188,34 @@ describe("posts without a subject", () => {
     ]);
     expect(JSON.stringify(first[0]?.payload.reply_markup)).toContain("a:tag:1");
     expect([...second, ...edited]).toEqual([]);
+  });
+});
+
+describe("import by forwarding", () => {
+  const content = { ...doc("old.pdf"), ...captioned(TAGGED) };
+
+  it("indexes a post forwarded by an admin under its channel message id", async () => {
+    const calls = await forward(ADMIN, 42, content);
+    expect(await meta()).toEqual([tagged(42)]);
+    expect(calls).toMatchObject([
+      { method: "setMessageReaction", payload: { reaction: [{ emoji: "👍" }] } },
+    ]);
+  });
+
+  it("marks an imported post without a subject with a different reaction", async () => {
+    const calls = await forward(ADMIN, 42, { text: "Старий пост" });
+    expect(calls).toMatchObject([{ payload: { reaction: [{ emoji: "🤔" }] } }]);
+  });
+
+  it("imports nothing from a non-admin or from another channel", async () => {
+    expect(await forward(8, 42, content)).toEqual([]);
+    expect(await forward(ADMIN, 42, content, -2)).toEqual([]);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("keeps a post in its album when it is forwarded again on its own", async () => {
+    await post(1, { media_group_id: "g", ...content });
+    await forward(ADMIN, 1, content);
+    expect(await rows()).toMatchObject([{ id: 1, album: "g" }]);
   });
 });

@@ -12,7 +12,8 @@ export function createBot(config: Config, db: D1Database): Bot {
 
   // Everything users send is handled in private chats only.
   const privateChats = bot.chatType("private");
-  registerAdmin(privateChats);
+  // Before the commands, so a forwarded post that starts with one is imported, not run.
+  registerAdmin(privateChats, config, db);
   registerStart(privateChats, config);
 
   bot.catch(async (err) => {
