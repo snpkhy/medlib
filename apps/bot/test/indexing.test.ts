@@ -269,6 +269,12 @@ describe("assign-subject button", () => {
     });
 
   it("answers admins only", async () => {
+    // A channel member, so only the admin check can turn the press away.
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO membership_cache (user_id, is_member, checked_at) VALUES (8, 1, ?)",
+    )
+      .bind(Math.floor(Date.now() / 1000))
+      .run();
     expect(await press(ADMIN)).toMatchObject([
       { method: "answerCallbackQuery", payload: { text: texts.comingSoon } },
     ]);
@@ -301,6 +307,12 @@ describe("import by forwarding", () => {
   });
 
   it("imports nothing from a non-admin or from another channel", async () => {
+    // A channel member, so the membership check passes without asking Telegram.
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO membership_cache (user_id, is_member, checked_at) VALUES (8, 1, ?)",
+    )
+      .bind(Math.floor(Date.now() / 1000))
+      .run();
     expect(await forward(8, 42, content)).toEqual([]);
     expect(await forward(ADMIN, 42, content, -2)).toEqual([]);
     expect(await rows()).toEqual([]);
