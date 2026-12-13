@@ -422,9 +422,10 @@ An MCP server that gives Claude tools to edit content: `whoami`, `list_catalog`,
 `save_subject`, `save_topic`, `save_question`, `delete_question` and `save_exam`. Lessons, users,
 and deleting subjects, topics or exams stay in the admin. The save tools check the input with the
 same validators as the API, and they refuse to overwrite an existing item unless the call says
-`replace: true`. `save_subject` also takes the subject's `courses`. On replace, an English text,
-topic number, place or list of courses the call leaves out keeps its stored value; `null` removes it. Unknown arguments are refused, so a typo reaches Claude as an
-error. `get_topic` returns 20 questions a page (`from`, `limit`, `next`), because a whole large
+`replace: true`. On replace, an English text, topic number or place the call leaves out keeps its
+stored value; `null` removes it. `save_subject` also takes the subject's `courses`: left out, they
+stay as stored; `[]` takes the subject off every course. Unknown arguments are refused, so a typo
+reaches Claude as an error. `get_topic` returns 20 questions a page (`from`, `limit`, `next`), because a whole large
 topic can be too long for one tool result. The server tells Claude to enter only content the user
 gives it and never to invent questions, answers or explanations. Every change goes through the
 admin's own handlers, so it is role-checked and shows up in the admin's logs under the account
