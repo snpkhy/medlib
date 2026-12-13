@@ -5,6 +5,7 @@ import {
   isQuestionNumber,
   type LocalText,
   type Parsed,
+  parseCourses,
   parseExam,
   parseQuestion,
   parseSubject,
@@ -143,7 +144,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: "List subjects, topics and exams",
       description:
-        "All subjects with their topics (id, number, title, question numbers in order) and the mock exams, as JSON.",
+        "All subjects with their courses (years of study 1–6; absent when on no course) and topics (id, number, title, question numbers in order), and the mock exams, as JSON.",
       inputSchema: z.strictObject({}),
       annotations: { readOnlyHint: true },
     },
@@ -198,14 +199,26 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     "save_subject",
     {
       title: "Create or rename a subject",
-      description: "Creates a subject, or with replace: true changes its name or place.",
-      inputSchema: z.strictObject({ id: id("Subject"), name: localText, position, replace }),
+      description: "Creates a subject, or with replace: true changes its name, place or courses.",
+      inputSchema: z.strictObject({
+        id: id("Subject"),
+        name: localText,
+        position,
+        courses: z
+          .array(z.number().int().min(1).max(6))
+          .optional()
+          .describe(
+            "Courses (years of study, 1–6) the subject is taught on, each once; [] takes it off every course. Omit to keep the stored ones. Set only when the user says which courses",
+          ),
+        replace,
+      }),
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     (args) =>
       run(async () => {
         checkId(args.id, "id");
         check(parseSubject(args));
+        const courses = args.courses === undefined ? null : check(parseCourses(args));
         const what = `subject ${args.id}`;
         const stored = existing(
           (await api.catalog()).subjects.find((s) => s.id === args.id),
@@ -216,6 +229,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
           parseSubject({ name: mergeText(args.name, stored?.name), position: args.position }),
         );
         await api.put(["subjects", args.id], input);
+        if (courses) await api.put(["subjects", args.id, "courses"], { courses });
         return `${stored ? "replaced" : "created"} ${what}`;
       }),
   );

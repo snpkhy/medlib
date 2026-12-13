@@ -12,6 +12,7 @@ const catalog: Catalog = {
     {
       id: "anatomy",
       name: { uk: "Анатомія" },
+      courses: [1, 2],
       topics: [{ id: "topic1", num: "1", title: { uk: "Кістки", en: "Bones" }, ns: ["1"] }],
     },
   ],
@@ -308,6 +309,48 @@ describe("MCP tools", () => {
       });
       expect(put()).toEqual({ num: null, title: { uk: "Кістки" }, position: null });
     });
+  });
+
+  it("lists the courses of each subject", async () => {
+    const client = await connect(fakeApi(sent));
+    const { text } = await callTool(client, "list_catalog");
+    expect((JSON.parse(text) as Catalog).subjects[0]?.courses).toEqual([1, 2]);
+  });
+
+  it("saves the courses of a new subject after the subject", async () => {
+    const client = await connect(fakeApi(sent));
+    const result = await callTool(client, "save_subject", {
+      id: "biology",
+      name: { uk: "Біологія" },
+      courses: [2, 1],
+    });
+    expect(result).toEqual({ text: "created subject biology", isError: false });
+    const puts = sent.filter((s) => s.method === "PUT");
+    expect(puts.map((s) => [s.url, s.body])).toEqual([
+      [`${API}/v1/admin/subjects/biology`, { name: { uk: "Біологія" }, position: null }],
+      [`${API}/v1/admin/subjects/biology/courses`, { courses: [1, 2] }],
+    ]);
+  });
+
+  it("keeps the stored courses when a replace leaves them out", async () => {
+    const client = await connect(fakeApi(sent));
+    await callTool(client, "save_subject", {
+      id: "anatomy",
+      name: { uk: "Анатомія людини" },
+      replace: true,
+    });
+    expect(sent.some((s) => s.url.endsWith("/courses"))).toBe(false);
+  });
+
+  it("refuses a course outside 1–6 before calling the API", async () => {
+    const client = await connect(fakeApi(sent));
+    const result = await callTool(client, "save_subject", {
+      id: "biology",
+      name: { uk: "Біологія" },
+      courses: [7],
+    });
+    expect(result.isError).toBe(true);
+    expect(sent.some((s) => s.method === "PUT")).toBe(false);
   });
 
   it("refuses an argument it does not know, so a typo is not lost", async () => {
