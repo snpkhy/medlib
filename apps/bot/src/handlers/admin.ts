@@ -22,5 +22,8 @@ export function registerAdmin(
     });
 
   // Placeholder until /untagged (phase 6) lands.
-  composer.callbackQuery(/^a:tag:/, (ctx) => ctx.answerCallbackQuery({ text: texts.comingSoon }));
+  composer
+    .callbackQuery(/^a:tag:/)
+    .filter((ctx) => config.adminIds.has(ctx.from.id))
+    .use((ctx) => ctx.answerCallbackQuery({ text: texts.comingSoon }));
 }

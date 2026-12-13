@@ -218,6 +218,26 @@ describe("posts without a subject", () => {
   });
 });
 
+describe("assign-subject button", () => {
+  const press = (from: number) =>
+    send({
+      callback_query: {
+        id: "1",
+        chat_instance: "1",
+        data: "a:tag:1",
+        from: { id: from, is_bot: false, first_name: "A" },
+        message: { message_id: 5, date: 0, chat: { id: from, type: "private", first_name: "A" } },
+      } as never,
+    });
+
+  it("answers admins only", async () => {
+    expect(await press(ADMIN)).toMatchObject([
+      { method: "answerCallbackQuery", payload: { text: texts.comingSoon } },
+    ]);
+    expect(await press(8)).toEqual([]);
+  });
+});
+
 describe("import by forwarding", () => {
   const content = { ...doc("old.pdf"), ...captioned(TAGGED) };
 
