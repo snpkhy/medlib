@@ -93,21 +93,23 @@ describe("catalog queries", () => {
     ]);
   });
 
-  it("pages materials by 8, oldest first, an album as one item", async () => {
+  it("pages materials by 8, newest first, an album as one item", async () => {
     const ids: number[] = [];
     for (let i = 1; i <= 16; i++) ids.push(await add({ title: `Лекція ${i}` }));
     const album = await add({ title: "Альбом", album: "g1" });
     await add({ title: "Альбом 2", album: "g1" });
     const at = { course: 2, subjectId: await subjectId("anatomy"), type: "lecture" as const };
+    const newest = [...ids].reverse();
 
     const first = await materialsPage(env.DB, at, 0);
     expect(first.pages).toBe(3);
-    expect(first.items.map((m) => m.id)).toEqual(ids.slice(0, 8));
+    expect(first.items[0]).toEqual({ id: album, title: "Альбом", type: "lecture" });
+    expect(first.items.map((m) => m.id)).toEqual([album, ...newest.slice(0, 7)]);
     const last = await materialsPage(env.DB, at, 2);
     expect(last).toEqual({
       page: 2,
       pages: 3,
-      items: [{ id: album, title: "Альбом", type: "lecture" }],
+      items: [{ id: ids[0], title: "Лекція 1", type: "lecture" }],
     });
   });
 

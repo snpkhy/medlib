@@ -46,8 +46,8 @@ export async function subjectName(db: D1Database, id: number): Promise<string | 
 }
 
 /**
- * Page `page` of the materials, oldest post first; a page past the end becomes the last one.
- * An album is one item, named after its first post.
+ * Page `page` of the materials, newest post first; a page past the end becomes the last one.
+ * An album is one item, named after and ordered by its first post.
  */
 export async function materialsPage(
   db: D1Database,
@@ -70,7 +70,7 @@ export async function materialsPage(
       `SELECT m.id, m.title, m.type, MIN(m.message_id) AS first FROM materials m
        WHERE ${filter}
        GROUP BY COALESCE(m.media_group_id, 'id:' || m.id)
-       ORDER BY first LIMIT ?4 OFFSET ?5`,
+       ORDER BY first DESC LIMIT ?4 OFFSET ?5`,
     )
     .bind(at.course, at.subjectId, at.type, PAGE_SIZE, current * PAGE_SIZE)
     .all<CatalogItem & { first: number }>();
