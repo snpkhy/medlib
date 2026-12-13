@@ -4,12 +4,14 @@ import {
   ChevronRight,
   GraduationCap,
   House,
+  LayoutGrid,
   Moon,
   RotateCcw,
   Sun,
   Target,
 } from "lucide-react";
 import { Header, ProgressBar, SectionLabel } from "../components/ui";
+import { courseSubjects, myCourse } from "../lib/course";
 import { percent } from "../lib/format";
 import { both, useT } from "../lib/i18n";
 import {
@@ -20,14 +22,61 @@ import {
   SESSION_LIMIT,
   type State,
   streak,
+  tally,
 } from "../lib/progress";
 import { navigate } from "../lib/router";
 import { actions } from "../lib/store";
 import { tgUser } from "../lib/tg";
 import { resolveTheme } from "../lib/theme";
-import { loc } from "../lib/types";
+import { type Catalog, type Course, loc, subjectQids } from "../lib/types";
+import { SubjectIcon } from "./Subjects";
 
-export function Home({ state }: { state: State }) {
+/** The subjects of the student's course, with a way to everything else. */
+function CourseSubjects(props: { catalog: Catalog; state: State; course: Course }) {
+  const { t, lang } = useT();
+  const subjects = courseSubjects(props.catalog, props.course);
+  return (
+    <>
+      <SectionLabel>{t.course.subjects(props.course)}</SectionLabel>
+      {subjects.length === 0 && <p className="note">{t.course.none(props.course)}</p>}
+      <div className="list">
+        {subjects.map((s) => {
+          const done = tally(props.state, subjectQids(s));
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className="row"
+              onClick={() => navigate(`/subjects/${s.id}`)}
+            >
+              <SubjectIcon id={s.id} />
+              <span className="row-text">
+                <strong>{loc(s.name, lang)}</strong>
+                <small>
+                  {s.topics.length === 0
+                    ? t.subjects.soon
+                    : t.subjects.done(done.answered, done.total)}
+                </small>
+              </span>
+              <ChevronRight size={20} className="chev" />
+            </button>
+          );
+        })}
+        <button type="button" className="row" onClick={() => navigate("/subjects")}>
+          <span className="row-icon">
+            <LayoutGrid size={20} />
+          </span>
+          <span className="row-text">
+            <strong>{t.course.all}</strong>
+          </span>
+          <ChevronRight size={20} className="chev" />
+        </button>
+      </div>
+    </>
+  );
+}
+
+export function Home({ catalog, state }: { catalog: Catalog; state: State }) {
   const { t, lang } = useT();
   const now = Date.now();
   const today = state.days[dayKey(now)] ?? { n: 0, ok: 0, ms: 0 };
@@ -37,6 +86,7 @@ export function Home({ state }: { state: State }) {
   const started = Object.keys(state.q).length > 0;
   const days = streak(state, now);
   const dark = resolveTheme(state.theme) === "dark";
+  const course = myCourse(catalog, state.course);
 
   const start = (mode: "review" | "mistakes", ids: string[]) => {
     actions.startSession(
@@ -118,6 +168,7 @@ export function Home({ state }: { state: State }) {
           </div>
         </div>
         <div className="column">
+          {course !== null && <CourseSubjects catalog={catalog} state={state} course={course} />}
           <SectionLabel>{t.home.review}</SectionLabel>
           <div className="list">
             <button

@@ -22,6 +22,8 @@ export type {
 
 export type Lang = "uk" | "en";
 
+export { COURSES } from "@medlib/shared";
+
 /** Picks the text for a language, falling back to Ukrainian. */
 export function loc(text: LocalText | string, lang: Lang): string {
   if (typeof text === "string") return text;

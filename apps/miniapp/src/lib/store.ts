@@ -4,6 +4,7 @@ import { markRead } from "./lesson";
 import {
   advance,
   answerCurrent,
+  chooseCourse,
   emptyState,
   finish,
   newSession,
@@ -12,11 +13,12 @@ import {
   type SessionMode,
   type State,
   setPrefs,
+  skipCourse,
   type Theme,
 } from "./progress";
 import { createSync } from "./sync";
 import { tgInitData } from "./tg";
-import type { Lang, LocalText } from "./types";
+import type { Course, Lang, LocalText } from "./types";
 
 const KEY = "medlib:progress:v1";
 /** Set while a reset has not reached the server yet. */
@@ -33,6 +35,10 @@ function load(): State {
 let state: State = load();
 const listeners = new Set<() => void>();
 
+function notify(): void {
+  for (const l of listeners) l();
+}
+
 function apply(next: State): void {
   if (next === state) return;
   state = next;
@@ -41,7 +47,7 @@ function apply(next: State): void {
   } catch {
     // Storage can be blocked (private mode, quota). The app keeps working in memory.
   }
-  for (const l of listeners) l();
+  notify();
 }
 
 /** When the user made a reset that has not reached the server yet (ms). */
@@ -81,10 +87,16 @@ const sync =
 
 export const progressSynced = sync !== null;
 
+/** True until the first exchange with the server is over, whether it worked or not. */
+let syncing = progressSynced;
+
 /** Fetches and merges the server's progress; call once when the app starts. */
 export function startSync(): void {
   if (!sync) return;
-  void sync.start();
+  void sync.start().then(() => {
+    syncing = false;
+    notify();
+  });
   // Telegram may close the app at any moment, so do not wait out the delay.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") void sync.flush();
@@ -110,7 +122,18 @@ export function useAppState(): State {
   return useSyncExternalStore(subscribe, getState);
 }
 
+/** For questions the server may already hold the answer to, such as the course. */
+export function useSyncing(): boolean {
+  return useSyncExternalStore(subscribe, () => syncing);
+}
+
 export const actions = {
+  chooseCourse(course: Course | null): void {
+    set(chooseCourse(state, course, Date.now()));
+  },
+  skipCourse(): void {
+    set(skipCourse(state));
+  },
   startSession(mode: SessionMode, title: LocalText, qids: string[], examId?: string): void {
     if (qids.length === 0) return;
     set({ ...state, session: newSession(mode, title, qids, Date.now(), examId) });

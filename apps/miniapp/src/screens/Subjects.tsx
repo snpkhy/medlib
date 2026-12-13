@@ -38,7 +38,7 @@ const ICONS: Record<string, LucideIcon> = {
   physics: Atom,
 };
 
-function SubjectIcon({ id }: { id: string }) {
+export function SubjectIcon({ id }: { id: string }) {
   const Icon = ICONS[id] ?? BookOpen;
   return (
     <span className="row-icon">
