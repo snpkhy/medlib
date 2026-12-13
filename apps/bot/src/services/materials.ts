@@ -12,18 +12,30 @@ const CLEAR_ALBUM = `
   WHERE has_hashtags = 0 AND media_group_id =
     (SELECT media_group_id FROM materials WHERE message_id = ?1 AND has_hashtags = 1)`;
 
-// A forwarded album gets a new media_group_id, so the stored one is kept.
+// A forwarded album gets a new media_group_id (?15), so the stored one is kept: that of this post,
+// or of a post forwarded along with it.
 const UPSERT = `
   INSERT INTO materials (message_id, media_group_id, file_id, file_unique_id, file_name,
-    mime_type, file_size, title, caption, subject_id, course, type, tags, has_hashtags)
-  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+    mime_type, file_size, title, caption, subject_id, course, type, tags, has_hashtags,
+    import_group_id)
+  VALUES (?1,
+    COALESCE((SELECT media_group_id FROM materials WHERE import_group_id = ?15 LIMIT 1), ?2),
+    ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
   ON CONFLICT(message_id) DO UPDATE SET
     media_group_id = COALESCE(materials.media_group_id, excluded.media_group_id),
     file_id = excluded.file_id, file_unique_id = excluded.file_unique_id,
     file_name = excluded.file_name, mime_type = excluded.mime_type,
     file_size = excluded.file_size, title = excluded.title, caption = excluded.caption,
     subject_id = excluded.subject_id, course = excluded.course, type = excluded.type,
-    tags = excluded.tags, has_hashtags = excluded.has_hashtags, updated_at = datetime('now')`;
+    tags = excluded.tags, has_hashtags = excluded.has_hashtags,
+    import_group_id = COALESCE(excluded.import_group_id, materials.import_group_id),
+    updated_at = datetime('now')`;
+
+// When this post was already stored in an album, the posts forwarded along with it move there.
+const JOIN_IMPORT = `
+  UPDATE materials SET media_group_id =
+    (SELECT media_group_id FROM materials WHERE message_id = ?1)
+  WHERE import_group_id = (SELECT import_group_id FROM materials WHERE message_id = ?1)`;
 
 // Posts without hashtags take the metadata of the first post of the album that has them, so the
 // result does not depend on the order in which the items arrive.
@@ -66,6 +78,8 @@ export async function indexMessage(
   if (!post) return null;
   const meta = parseHashtags(post.hashtags, await listSubjects(db));
   const tagged = post.hashtags.length > 0;
+  // Only a forward to the bot: its media_group_id says which forwards belong together.
+  const importGroup = message.chat.type === "private" ? post.mediaGroupId : null;
   const forMessage = (sql: string) => db.prepare(sql).bind(messageId);
 
   const results = await db.batch<{ subjectId: number | null; albumSize: number }>([
@@ -87,7 +101,9 @@ export async function indexMessage(
         meta.type,
         JSON.stringify(meta.tags),
         Number(tagged),
+        importGroup,
       ),
+    ...(importGroup ? [forMessage(JOIN_IMPORT)] : []),
     forMessage(SYNC_ALBUM),
     forMessage(SYNC_SEARCH),
     forMessage(RESULT),

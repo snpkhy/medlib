@@ -230,6 +230,41 @@ describe("import by forwarding", () => {
     expect(await rows()).toEqual([]);
   });
 
+  describe("albums", () => {
+    // The private chat gives a forwarded album its own media_group_id.
+    const item = (id: number, caption?: string) => ({
+      media_group_id: "forwarded",
+      ...doc(`${id}.pdf`),
+      ...(caption ? captioned(caption) : {}),
+    });
+    const albums = async () => (await rows()).map((r) => r.album);
+
+    it("keeps a forwarded album together", async () => {
+      await forward(ADMIN, 1, item(1, TAGGED));
+      await forward(ADMIN, 2, item(2));
+      expect(await meta()).toEqual([tagged(1), tagged(2)]);
+      expect(await albums()).toEqual(["forwarded", "forwarded"]);
+    });
+
+    it("adds the rest of a partly indexed album to the stored group", async () => {
+      await post(1, { media_group_id: "g", ...doc("1.pdf"), ...captioned(TAGGED) });
+      await forward(ADMIN, 1, item(1, TAGGED));
+      await forward(ADMIN, 2, item(2));
+      expect(await meta()).toEqual([tagged(1), tagged(2)]);
+      expect(await albums()).toEqual(["g", "g"]);
+    });
+
+    it("moves the items forwarded before the stored one into its group", async () => {
+      await post(3, { media_group_id: "g", ...doc("3.pdf") });
+      await forward(ADMIN, 1, item(1, TAGGED));
+      await forward(ADMIN, 2, item(2));
+      await forward(ADMIN, 3, item(3));
+      expect(await meta()).toEqual([tagged(1), tagged(2), tagged(3)]);
+      expect(await albums()).toEqual(["g", "g", "g"]);
+      expect(await found("анат*")).toEqual([1, 2, 3]);
+    });
+  });
+
   it("keeps a post in its album when it is forwarded again on its own", async () => {
     await post(1, { media_group_id: "g", ...content });
     await forward(ADMIN, 1, content);

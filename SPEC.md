@@ -150,7 +150,6 @@ CREATE TABLE materials (
   tags             TEXT NOT NULL DEFAULT '[]', -- JSON array of unrecognized hashtags
   is_hidden        INTEGER NOT NULL DEFAULT 0, -- hidden by an admin
   is_deleted       INTEGER NOT NULL DEFAULT 0, -- post is gone from the channel
-  has_hashtags     INTEGER NOT NULL DEFAULT 0, -- the album copies this post's metadata (0003)
   created_at       TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -170,6 +169,12 @@ CREATE VIRTUAL TABLE materials_fts USING fts5(
   content='',                               -- contentless, kept in sync by triggers/code
   tokenize = 'unicode61 remove_diacritics 2'
 );
+
+-- 0003_materials_has_hashtags.sql
+
+ALTER TABLE materials ADD COLUMN has_hashtags INTEGER NOT NULL DEFAULT 0; -- the album copies this post's metadata
+ALTER TABLE materials ADD COLUMN import_group_id TEXT;                    -- links the items of a forwarded album
+CREATE INDEX idx_materials_import_group ON materials (import_group_id);
 ```
 
 Keep `materials_fts` in sync either in the `materials.ts` service on insert/update/delete (rowid = `materials.id`) or via triggers. Pick one approach and document it.
