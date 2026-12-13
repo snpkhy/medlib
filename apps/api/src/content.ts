@@ -1,6 +1,7 @@
 /** Reads and writes study content in D1. The read shapes match the app's static JSON files. */
 import type {
   Catalog,
+  Course,
   ExamInput,
   LocalText,
   Question,
@@ -61,7 +62,7 @@ function toQuestion(row: QuestionRow): Question {
 }
 
 export async function getCatalog(db: D1Database): Promise<Catalog> {
-  const [subjects, topics, questions, exams, lessons] = await db.batch([
+  const [subjects, topics, questions, exams, lessons, courses] = await db.batch([
     db.prepare("SELECT id, name_uk, name_en FROM subjects ORDER BY position, id"),
     db.prepare(
       "SELECT subject_id, id, num, title_uk, title_en FROM topics ORDER BY subject_id, position, id",
@@ -69,7 +70,12 @@ export async function getCatalog(db: D1Database): Promise<Catalog> {
     db.prepare("SELECT subject_id, topic_id, n FROM questions ORDER BY position, n"),
     db.prepare("SELECT id, name_uk, name_en, subjects FROM exams ORDER BY position, id"),
     db.prepare("SELECT subject_id, topic_id FROM lessons"),
+    db.prepare("SELECT subject_id, course FROM subject_courses ORDER BY subject_id, course"),
   ]);
+  const coursesOf = new Map<string, Course[]>();
+  for (const c of (courses?.results ?? []) as { subject_id: string; course: Course }[]) {
+    coursesOf.set(c.subject_id, [...(coursesOf.get(c.subject_id) ?? []), c.course]);
+  }
   const withLesson = new Set(
     ((lessons?.results ?? []) as { subject_id: string; topic_id: string }[]).map(
       (l) => `${l.subject_id}/${l.topic_id}`,
@@ -92,6 +98,8 @@ export async function getCatalog(db: D1Database): Promise<Catalog> {
     subjects: ((subjects?.results ?? []) as SubjectRow[]).map((s) => ({
       id: s.id,
       name: local(s.name_uk, s.name_en),
+      // Only subjects on a course carry the list, so the catalog matches the app's files.
+      ...(coursesOf.has(s.id) ? { courses: coursesOf.get(s.id) } : {}),
       topics: topicRows
         .filter((t) => t.subject_id === s.id)
         .map((t) => ({
@@ -301,15 +309,36 @@ export async function deleteLesson(
   return result.meta.changes > 0;
 }
 
+/** Replaces the courses of a subject and marks the subject as changed by the editor. */
+export async function putCourses(
+  db: D1Database,
+  subjectId: string,
+  courses: Course[],
+  editor: string,
+): Promise<void> {
+  await db.batch([
+    db.prepare("DELETE FROM subject_courses WHERE subject_id = ?").bind(subjectId),
+    ...courses.map((course) =>
+      db
+        .prepare("INSERT INTO subject_courses (subject_id, course) VALUES (?, ?)")
+        .bind(subjectId, course),
+    ),
+    db
+      .prepare("UPDATE subjects SET updated_at = datetime('now'), updated_by = ? WHERE id = ?")
+      .bind(editor, subjectId),
+  ]);
+}
+
 /** Deletes rows explicitly, children first, instead of relying on foreign-key cascades. */
 export async function deleteSubject(db: D1Database, id: string): Promise<boolean> {
   const results = await db.batch([
     db.prepare("DELETE FROM lessons WHERE subject_id = ?").bind(id),
     db.prepare("DELETE FROM questions WHERE subject_id = ?").bind(id),
     db.prepare("DELETE FROM topics WHERE subject_id = ?").bind(id),
+    db.prepare("DELETE FROM subject_courses WHERE subject_id = ?").bind(id),
     db.prepare("DELETE FROM subjects WHERE id = ?").bind(id),
   ]);
-  return (results[3]?.meta.changes ?? 0) > 0;
+  return (results[4]?.meta.changes ?? 0) > 0;
 }
 
 export async function deleteTopic(db: D1Database, subjectId: string, id: string): Promise<boolean> {

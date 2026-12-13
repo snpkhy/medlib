@@ -217,3 +217,22 @@ describe("lessons and images in the log", () => {
     expect(refused.what).toBe("Не вдалося завантажити картинку");
   });
 });
+
+describe("courses in the log", () => {
+  it("names a change of courses on the subject, with the lists", () => {
+    const view = describeLog(
+      entry({
+        target: "admin/subjects/anatomy/courses",
+        action: "updated",
+        changes: [{ field: "courses", from: null, to: "1,2" }],
+      }),
+      catalog,
+    );
+    expect(view).toMatchObject({
+      what: "Змінено предмет",
+      changes: ["Курси: порожньо → 1, 2"],
+      where: ["Контент", "Анатомія"],
+      open: { name: "subject", subjectId: "anatomy" },
+    });
+  });
+});

@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import type { Catalog } from "@medlib/shared";
 import { describe, expect, it } from "vitest";
 import { MAX_BODY_BYTES } from "../src/handler";
 import { call, makeKey, sign, validClaims } from "./helpers";
@@ -175,5 +176,39 @@ describe("editing content", () => {
     ).toBe(200);
     const catalog = (await (await call(key, "/v1/catalog")).json()) as { exams: unknown[] };
     expect(catalog.exams).toContainEqual({ id: "krok", name: { uk: "КРОК" }, subjects: ["ex"] });
+  });
+
+  it("saves the courses of a subject, and the catalog lists them", async () => {
+    await put("/v1/admin/subjects/crs", { name: { uk: "П" } });
+    expect((await put("/v1/admin/subjects/crs/courses", { courses: [2, 1] })).status).toBe(200);
+    const subjectsOf = async () =>
+      ((await (await call(key, "/v1/catalog")).json()) as Catalog).subjects;
+    expect((await subjectsOf()).find((s) => s.id === "crs")?.courses).toEqual([1, 2]);
+
+    expect((await put("/v1/admin/subjects/crs/courses", { courses: [3] })).status).toBe(200);
+    expect((await subjectsOf()).find((s) => s.id === "crs")?.courses).toEqual([3]);
+
+    // A subject on no course has no list, as in the app's static files.
+    expect((await put("/v1/admin/subjects/crs/courses", { courses: [] })).status).toBe(200);
+    expect((await subjectsOf()).find((s) => s.id === "crs")).not.toHaveProperty("courses");
+  });
+
+  it("refuses bad courses, a missing subject and other methods", async () => {
+    await put("/v1/admin/subjects/crsbad", { name: { uk: "П" } });
+    expect((await put("/v1/admin/subjects/crsbad/courses", { courses: [7] })).status).toBe(400);
+    expect((await put("/v1/admin/subjects/crsbad/courses", { courses: [1, 1] })).status).toBe(400);
+    expect((await put("/v1/admin/subjects/nope/courses", { courses: [1] })).status).toBe(404);
+    const del = await call(key, "/v1/admin/subjects/crsbad/courses", { method: "DELETE", token });
+    expect(del.status).toBe(405);
+  });
+
+  it("deleting a subject removes its courses", async () => {
+    await put("/v1/admin/subjects/crsgone", { name: { uk: "П" } });
+    await put("/v1/admin/subjects/crsgone/courses", { courses: [1] });
+    await call(key, "/v1/admin/subjects/crsgone", { method: "DELETE", token });
+    const left = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM subject_courses WHERE subject_id = 'crsgone'",
+    ).first<{ n: number }>();
+    expect(left?.n).toBe(0);
   });
 });

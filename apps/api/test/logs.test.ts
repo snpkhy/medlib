@@ -91,6 +91,35 @@ describe("logs", () => {
     expect(entry?.changes).toEqual([{ field: "q" }, { field: "answer", from: "0", to: "2" }]);
   });
 
+  it("logs a change of courses with the old and new list", async () => {
+    const put = (path: string, body: unknown, token = ownerToken) =>
+      call(key, path, { method: "PUT", token, body: JSON.stringify(body) });
+    await put("/v1/admin/subjects/l6", { name: { uk: "Предмет" } });
+    expect((await put("/v1/admin/subjects/l6/courses", { courses: [1] })).status).toBe(200);
+    expect((await put("/v1/admin/subjects/l6/courses", { courses: [1, 2] })).status).toBe(200);
+    const [changed, first] = (await readLogs()).entries;
+    expect(first).toMatchObject({
+      action: "updated",
+      target: "admin/subjects/l6/courses",
+      changes: [{ field: "courses", from: null, to: "1" }],
+    });
+    expect(changed?.changes).toEqual([{ field: "courses", from: "1", to: "1,2" }]);
+  });
+
+  it("refuses a change of courses by a viewer", async () => {
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO users (email, role, added_by) VALUES ('look6@example.com', 'viewer', 't')",
+    ).run();
+    const res = await call(key, "/v1/admin/subjects/l6/courses", {
+      method: "PUT",
+      token: await tokenFor("look6@example.com"),
+      body: JSON.stringify({ courses: [1] }),
+    });
+    expect(res.status).toBe(403);
+    const [entry] = (await readLogs()).entries;
+    expect(entry).toMatchObject({ level: "warn", status: 403, actor: "look6@example.com" });
+  });
+
   it("logs a role change with both roles", async () => {
     const put = (role: string) =>
       call(key, "/v1/admin/users/new%40example.com", {
