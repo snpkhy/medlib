@@ -25,14 +25,15 @@ const UPSERT = `
     subject_id = excluded.subject_id, course = excluded.course, type = excluded.type,
     tags = excluded.tags, has_hashtags = excluded.has_hashtags, updated_at = datetime('now')`;
 
-// The whole album takes the metadata of its post with hashtags, this one first.
+// Posts without hashtags take the metadata of the first post of the album that has them, so the
+// result does not depend on the order in which the items arrive.
 const SYNC_ALBUM = `
   UPDATE materials SET subject_id = src.subject_id, course = src.course, type = src.type,
     tags = src.tags, updated_at = datetime('now')
   FROM (SELECT media_group_id, subject_id, course, type, tags FROM materials
         WHERE has_hashtags = 1 AND media_group_id = ${ALBUM}
-        ORDER BY message_id = ?1 DESC, message_id LIMIT 1) AS src
-  WHERE materials.media_group_id = src.media_group_id`;
+        ORDER BY message_id LIMIT 1) AS src
+  WHERE materials.media_group_id = src.media_group_id AND materials.has_hashtags = 0`;
 
 // materials_fts is contentless: its rows are replaced here, in the same transaction.
 const SYNC_SEARCH = `

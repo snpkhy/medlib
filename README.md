@@ -176,7 +176,7 @@ Logs of the deployed dev Worker: `pnpm --filter @medlib/bot exec wrangler tail -
 
 Every new or edited channel post is indexed. Its hashtags set the course (`#2курс` or `#курс2`),
 the type (`#лекція`, `#методичка`, `#тести`, …) and the subject (slug or alias, `#анатомія`,
-`#фарма`); the rest are kept as tags. A caption on one post of an album applies to all of it. See
+`#фарма`); the rest are kept as tags. Posts of an album without hashtags of their own take those of its first post that has them. See
 [SPEC.md](SPEC.md) §7.2.
 
 The bot cannot read channel history: an admin (`ADMIN_IDS`) imports old posts by forwarding them

@@ -169,6 +169,23 @@ describe("albums", () => {
     expect(await meta()).toEqual([pharma(1), pharma(2)]);
   });
 
+  it("keeps the metadata of items that carry their own hashtags", async () => {
+    await item(1, TAGGED);
+    await item(2, "#модуль2");
+    await item(3);
+    expect(await meta()).toEqual([tagged(1), [2, null, null, null, '["модуль2"]'], tagged(3)]);
+  });
+
+  it("copies the first tagged item whatever order the items arrive in", async () => {
+    const pharma = [2, 3, "pharmacology", null, "[]"];
+    await item(2, "#3курс #фарма");
+    await item(3);
+    await item(1, TAGGED);
+    expect(await meta()).toEqual([tagged(1), pharma, tagged(3)]);
+    await editItem(2, "#3курс #фарма");
+    expect(await meta()).toEqual([tagged(1), pharma, tagged(3)]);
+  });
+
   it("clears the whole album when the hashtags are removed", async () => {
     await item(1, TAGGED);
     await item(2);
