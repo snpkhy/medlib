@@ -130,6 +130,16 @@ describe("channel posts", () => {
     expect(await rows()).toEqual([]);
   });
 
+  it("skips GIFs, which Telegram also sends as documents", async () => {
+    const calls = await post(1, {
+      animation: { file_id: "g", file_unique_id: "g", width: 1, height: 1, duration: 1 },
+      ...doc("funny.mp4"),
+      ...captioned(TAGGED),
+    });
+    expect(await rows()).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
   it("re-parses an edited post and updates the search index", async () => {
     await post(1, { ...doc("a.pdf"), ...captioned(TAGGED) });
     await edit(1, { ...doc("a.pdf"), ...captioned("#3курс #фарма") });

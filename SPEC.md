@@ -186,7 +186,7 @@ Keep `materials_fts` in sync either in the `materials.ts` service on insert/upda
 ### 7.1 Indexing channel posts
 
 - `channel_post` handler: ignore anything where `chat.id !== CHANNEL_ID`.
-- Take the file from `document`, `photo` (largest size), `video`, `audio`; text-only posts are indexed too (`file_id = NULL`).
+- Take the file from `document`, `photo` (largest size), `video`, `audio`; text-only posts are indexed too (`file_id = NULL`). GIF (`animation`) posts are skipped.
 - `title` = `file_name`, otherwise the first non-empty line of caption/text (truncated to 120 chars).
 - Parse hashtags from `caption_entities` / `entities` of type `hashtag` (not with a regex over the text) → §7.2.
 - Store `caption` with hashtags stripped.

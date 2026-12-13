@@ -11,8 +11,10 @@ interface PostFile {
   file_size?: number;
 }
 
-/** What gets indexed from a channel post; null for service messages and other empty posts. */
+/** What gets indexed from a channel post; null for GIFs, service messages and other empty posts. */
 export function readPost(message: Message) {
+  // A GIF comes with `document` set as well, but it is not study material.
+  if (message.animation) return null;
   const photo = [...(message.photo ?? [])].sort(
     (a, b) => b.width * b.height - a.width * a.height,
   )[0];
