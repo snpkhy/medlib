@@ -64,7 +64,9 @@ export function parseHashtags(
 ): Metadata {
   const result: Metadata = { course: null, type: null, subjectId: null, tags: [] };
   for (const hashtag of hashtags) {
-    const tag = hashtag.replace(/^#/, "").normalize("NFC").toLowerCase();
+    // Telegram counts `#tag@channel` as one hashtag.
+    const [name = ""] = hashtag.replace(/^#/, "").split("@");
+    const tag = name.normalize("NFC").toLowerCase();
     const keep = () => {
       if (!result.tags.includes(tag)) result.tags.push(tag);
     };
