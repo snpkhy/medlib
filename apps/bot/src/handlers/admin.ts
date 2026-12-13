@@ -17,7 +17,8 @@ export function registerAdmin(
       if (origin.type !== "channel" || origin.chat.id !== config.channelId) return next();
 
       const indexed = await indexMessage(db, ctx.msg, origin.message_id);
-      if (indexed) await ctx.react(indexed.subjectId === null ? "🤔" : "👍");
+      if (!indexed) await ctx.react("🤷");
+      else await ctx.react(indexed.subjectId === null ? "🤔" : "👍");
     });
 
   // Placeholder until /untagged (phase 6) lands.

@@ -234,6 +234,14 @@ describe("import by forwarding", () => {
     expect(calls).toMatchObject([{ payload: { reaction: [{ emoji: "🤔" }] } }]);
   });
 
+  it("tells the admin that a forwarded post has nothing to index", async () => {
+    const calls = await forward(ADMIN, 42, { dice: { emoji: "🎲", value: 1 } });
+    expect(calls).toMatchObject([
+      { method: "setMessageReaction", payload: { reaction: [{ emoji: "🤷" }] } },
+    ]);
+    expect(await rows()).toEqual([]);
+  });
+
   it("imports nothing from a non-admin or from another channel", async () => {
     expect(await forward(8, 42, content)).toEqual([]);
     expect(await forward(ADMIN, 42, content, -2)).toEqual([]);

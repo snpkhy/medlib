@@ -181,7 +181,7 @@ bot tells the admins about a new post without a subject, but not about album pos
 hashtags of an album may arrive with a later item. See [SPEC.md](SPEC.md) §7.2.
 
 The bot cannot read channel history: an admin (`ADMIN_IDS`) imports old posts by forwarding them
-to it. It reacts 👍, or 🤔 when the post has no subject. A post that the channel itself forwarded
+to it. It reacts 👍, 🤔 when the post has no subject, or 🤷 when the post has nothing to index. A post that the channel itself forwarded
 from elsewhere keeps its first source, so it cannot be imported this way.
 
 ## Study app (`apps/miniapp`)
