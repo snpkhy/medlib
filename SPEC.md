@@ -116,6 +116,7 @@ medlib/
 | `ADMIN_IDS`              | var        | comma-separated Telegram user IDs of admins                                                     |
 | `PROTECT_CONTENT`        | var        | `"true"` / `"false"` — whether to pass `protect_content` on delivery (blocks forwarding/saving) |
 | `MEMBERSHIP_TTL_SECONDS` | var        | membership cache TTL, default `3600`                                                            |
+| `CHANNEL_INVITE_URL`     | var        | optional `https://t.me/…` invite link; non-members get a join button                            |
 | `DB`                     | D1 binding | database                                                                                        |
 
 Secrets are set with `wrangler secret put`. `.dev.vars` is in `.gitignore`; the repo contains `.dev.vars.example`.

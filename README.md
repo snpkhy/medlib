@@ -69,6 +69,13 @@ pnpm --filter @medlib/bot exec wrangler d1 create medlib-prod
 
 Put the printed `database_id`s and your `CHANNEL_ID` / `ADMIN_IDS` into `apps/bot/wrangler.toml` (`[env.dev]` and `[env.production]` sections).
 
+Optional variables in the same sections. Leave one empty to hide its button:
+
+| Variable             | Value                                                                             |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `MINIAPP_URL`        | `https://…` address of the study app, see [below](#deploy-and-connect-to-the-bot) |
+| `CHANNEL_INVITE_URL` | `https://t.me/+…` invite link to the channel; non-members get a button to join    |
+
 ### 5. Secrets
 
 ```sh

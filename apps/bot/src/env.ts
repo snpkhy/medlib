@@ -8,6 +8,8 @@ export interface Env {
   MEMBERSHIP_TTL_SECONDS: string;
   /** Public HTTPS URL of the tests Mini App; empty = no button. */
   MINIAPP_URL?: string;
+  /** `https://t.me/…` invite link to the channel; empty = no join button. */
+  CHANNEL_INVITE_URL?: string;
   DB: D1Database;
 }
 
@@ -21,6 +23,8 @@ export interface Config {
   membershipTtlSeconds: number;
   /** HTTPS URL of the Mini App, or null when not configured. */
   miniAppUrl: string | null;
+  /** Invite link shown to non-members, or null when not configured. */
+  channelInviteUrl: string | null;
 }
 
 function required(env: Env, key: keyof Env): string {
@@ -49,6 +53,15 @@ function parseMiniAppUrl(raw: string | undefined): string | null {
   return value;
 }
 
+function parseInviteUrl(raw: string | undefined): string | null {
+  const value = (raw ?? "").trim();
+  if (value === "") return null;
+  if (!/^https:\/\/t\.me\/\S+$/.test(value)) {
+    throw new Error("Env variable CHANNEL_INVITE_URL must be an https://t.me/ link");
+  }
+  return value;
+}
+
 export function parseConfig(env: Env): Config {
   const adminIds = (env.ADMIN_IDS ?? "")
     .split(",")
@@ -66,5 +79,6 @@ export function parseConfig(env: Env): Config {
       ? toInt("MEMBERSHIP_TTL_SECONDS", env.MEMBERSHIP_TTL_SECONDS.trim())
       : 3600,
     miniAppUrl: parseMiniAppUrl(env.MINIAPP_URL),
+    channelInviteUrl: parseInviteUrl(env.CHANNEL_INVITE_URL),
   };
 }

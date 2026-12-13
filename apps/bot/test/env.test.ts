@@ -36,6 +36,23 @@ describe("parseConfig", () => {
     );
   });
 
+  it("parses the optional channel invite link", () => {
+    expect(parseConfig(base).channelInviteUrl).toBeNull();
+    expect(parseConfig({ ...base, CHANNEL_INVITE_URL: "  " }).channelInviteUrl).toBeNull();
+    expect(
+      parseConfig({ ...base, CHANNEL_INVITE_URL: " https://t.me/+AbC_123 " }).channelInviteUrl,
+    ).toBe("https://t.me/+AbC_123");
+  });
+
+  it.each([
+    "http://t.me/+abc",
+    "https://example.com/+abc",
+    "https://t.me.evil.com/+abc",
+    "https://t.me/",
+  ])("rejects %s as a channel invite link", (url) => {
+    expect(() => parseConfig({ ...base, CHANNEL_INVITE_URL: url })).toThrow(/CHANNEL_INVITE_URL/);
+  });
+
   it("throws on missing token", () => {
     expect(() => parseConfig({ ...base, BOT_TOKEN: "" })).toThrow(/BOT_TOKEN/);
   });

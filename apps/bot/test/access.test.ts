@@ -175,6 +175,31 @@ describe("access control", () => {
     expect(texts.notMember).toMatch(/\/start/);
   });
 
+  it("adds a join button to the refusal when an invite link is set", async () => {
+    const url = "https://t.me/+AbC_123";
+    const calls = await send(
+      text(USER, "/start"),
+      { getChatMember: ok(member("left")) },
+      { CHANNEL_INVITE_URL: url },
+    );
+    const payload = calls[1]?.payload;
+    expect(JSON.parse(JSON.stringify(payload?.reply_markup ?? null))).toEqual({
+      inline_keyboard: [[{ text: "Приєднатися до каналу", url }]],
+    });
+    expect(payload?.text).toMatch(/учасникам каналу/);
+    expect(payload?.text).toMatch(/\/start/);
+    expect(payload?.text).not.toMatch(/адміністратора/);
+  });
+
+  it("sends the refusal without a button when no invite link is set", async () => {
+    const calls = await send(
+      text(USER, "/start"),
+      { getChatMember: ok(member("left")) },
+      { CHANNEL_INVITE_URL: "" },
+    );
+    expect(calls[1]?.payload).toEqual({ chat_id: USER, text: texts.notMember });
+  });
+
   it("lets a member in", async () => {
     const calls = await send(text(USER, "/help"), asMember);
     expect(methods(calls)).toEqual(["getChatMember", "sendMessage"]);
