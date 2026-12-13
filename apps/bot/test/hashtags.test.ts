@@ -47,6 +47,14 @@ describe("parseHashtags", () => {
     expect(parse("#фарма").subjectId).toBe(2);
   });
 
+  it("reads a hashtag addressed to a channel without its suffix", () => {
+    expect(parse("#анат@medlib_channel", "#крок@medlib_channel")).toEqual({
+      ...none,
+      subjectId: 1,
+      tags: ["крок"],
+    });
+  });
+
   it("sorts mixed hashtags into fields and keeps the rest as lowercase tags", () => {
     expect(parse("#2Курс", "#Крок", "#анат", "#Лекція", "#модуль2")).toEqual({
       course: 2,
