@@ -30,3 +30,14 @@ export function examOpensAt(exam: ExamMeta, course: Course | null): Course | nul
   const from = EXAM_FROM[exam.id];
   return from !== undefined && course !== null && course < from ? from : null;
 }
+
+/** The subject list in two parts: those of the course, then all the others. */
+export function splitByCourse(
+  catalog: Catalog,
+  course: Course,
+): { mine: SubjectMeta[]; rest: SubjectMeta[] } {
+  return {
+    mine: courseSubjects(catalog, course),
+    rest: catalog.subjects.filter((s) => !s.courses?.includes(course)),
+  };
+}

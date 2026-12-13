@@ -5,6 +5,7 @@ import {
   hasCourses,
   myCourse,
   needsCoursePick,
+  splitByCourse,
 } from "../src/lib/course";
 import type { Catalog, Course, SubjectMeta } from "../src/lib/types";
 
@@ -40,6 +41,20 @@ describe("courseSubjects", () => {
 
   it("is empty for a course without subjects", () => {
     expect(courseSubjects(catalog, 6)).toEqual([]);
+  });
+});
+
+describe("splitByCourse", () => {
+  it("puts the course's subjects apart from all the others, unmarked ones included", () => {
+    const { mine, rest } = splitByCourse(catalog, 1);
+    expect(ids(mine)).toEqual(["anatomy", "latin"]);
+    expect(ids(rest)).toEqual(["surgery", "new"]);
+  });
+
+  it("leaves everything in the rest for a course without subjects", () => {
+    const { mine, rest } = splitByCourse(catalog, 6);
+    expect(mine).toEqual([]);
+    expect(ids(rest)).toEqual(["anatomy", "latin", "surgery", "new"]);
   });
 });
 

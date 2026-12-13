@@ -252,10 +252,11 @@ node apps/miniapp/scripts/import-medquiz.mjs path/to/index.html anatomy
 
 When the content API puts subjects on courses, the app asks the student's course (1–6) on first
 start, with a way to skip; the profile changes it later. The home screen then lists that course's
-subjects, with "Усі курси" leading to all of them, including the ones on no course. STEP 1 opens
-from the 3rd course and STEP 2 from the 5th; without a chosen course both are open. The course only
-filters what is shown: answers and statistics are not split by it. With the static files, or while
-no subject has a course, none of this appears.
+subjects, with "Усі курси" leading to the subjects tab. That tab shows the course's subjects first
+and all the others under "Усі курси", including the ones on no course. STEP 1 opens from the 3rd
+course and STEP 2 from the 5th; without a chosen course both are open. The course only filters what
+is shown: answers and statistics are not split by it. With the static files, or while no subject has
+a course, none of this appears.
 
 ### Deploy and connect to the bot
 
