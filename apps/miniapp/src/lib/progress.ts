@@ -2,7 +2,8 @@
  * Pure progress logic: answer history, spaced repetition, daily stats, sessions.
  * No DOM or storage access here, so everything is unit-testable.
  */
-import type { Lang, LocalText } from "./types";
+import { COURSES } from "@medlib/shared";
+import type { Course, Lang, LocalText } from "./types";
 
 export interface QStat {
   /** Times answered correctly / wrongly. */
@@ -66,6 +67,10 @@ export interface State {
   lang: Lang | null;
   /** When theme or language were last chosen (ms epoch); missing = never dated. */
   prefsAt?: number;
+  /** The student's course; missing = not asked yet, null = no course. */
+  course?: Course | null;
+  /** When the course was chosen (ms epoch); missing = never dated (skipped). */
+  courseAt?: number;
   /**
    * The latest reset applied to this progress (ms epoch): when the user made it, at most the
    * server's time when it arrived; missing = none.
@@ -109,9 +114,26 @@ export function setPrefs(
   return { ...next, prefsAt: now };
 }
 
-/** Forgets answers, tests and read lessons; theme and language stay. */
-export function resetProgress({ theme, lang, prefsAt }: State): State {
-  return { ...emptyState(), theme, lang, ...(prefsAt ? { prefsAt } : {}) };
+/** Dated apart from theme and language, so that changing those cannot bring an old course back. */
+export function chooseCourse(state: State, course: Course | null, now: number): State {
+  return state.course === course ? state : { ...state, course, courseAt: now };
+}
+
+/** Skipping the first-run question is not dated: a course chosen on another device wins. */
+export function skipCourse(state: State): State {
+  return state.course === undefined ? { ...state, course: null } : state;
+}
+
+/** Forgets answers, tests and read lessons; theme, language and course stay. */
+export function resetProgress({ theme, lang, prefsAt, course, courseAt }: State): State {
+  return {
+    ...emptyState(),
+    theme,
+    lang,
+    ...(prefsAt ? { prefsAt } : {}),
+    ...(course !== undefined ? { course } : {}),
+    ...(courseAt ? { courseAt } : {}),
+  };
 }
 
 export function recordAnswer(
@@ -352,6 +374,9 @@ export function parseState(raw: string | null): State {
     state.read = state.read.filter((key): key is string => typeof key === "string");
     if (!Number.isFinite(state.prefsAt)) delete state.prefsAt;
     if (!Number.isFinite(state.resetAt)) delete state.resetAt;
+    // Progress saved before courses has none, which means the student was not asked yet.
+    if (state.course !== null && !COURSES.includes(state.course as Course)) delete state.course;
+    if (!Number.isFinite(state.courseAt)) delete state.courseAt;
     // Sessions saved by an older version had a plain-string title.
     if (state.session && typeof state.session.title === "string") {
       state.session = { ...state.session, title: { uk: state.session.title } };

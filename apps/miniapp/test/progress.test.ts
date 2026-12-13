@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   advance,
   answerCurrent,
+  chooseCourse,
   DAY_MS,
   dayKey,
   dueIds,
@@ -19,6 +20,7 @@ import {
   type State,
   sessionScore,
   setPrefs,
+  skipCourse,
   streak,
   tally,
   timeLeft,
@@ -255,5 +257,42 @@ describe("preferences", () => {
   it("drops a broken preferences date", () => {
     const s = parseState(JSON.stringify({ ...emptyState(), prefsAt: "yesterday" }));
     expect(s.prefsAt).toBeUndefined();
+  });
+});
+
+describe("course", () => {
+  it("dates a chosen course, apart from theme and language", () => {
+    const third = chooseCourse(emptyState(), 3, T0);
+    expect(third).toEqual({ ...emptyState(), course: 3, courseAt: T0 });
+    expect(chooseCourse(third, 3, T0 + 1)).toBe(third);
+    expect(chooseCourse(third, null, T0 + 1)).toMatchObject({ course: null, courseAt: T0 + 1 });
+  });
+
+  it("does not date a skip", () => {
+    expect(skipCourse(emptyState())).toEqual({ ...emptyState(), course: null });
+  });
+
+  it("survives a reset", () => {
+    const used = recordAnswer(chooseCourse(emptyState(), 2, T0), "a", true, T0);
+    expect(resetProgress(used)).toEqual({ ...emptyState(), course: 2, courseAt: T0 });
+    expect(resetProgress(skipCourse(used)).course).toBe(2);
+    expect(resetProgress(skipCourse(emptyState()))).toEqual({ ...emptyState(), course: null });
+  });
+
+  it("loads progress saved before courses as not asked yet", () => {
+    const old = recordAnswer(emptyState(), "a", true, T0);
+    const s = parseState(JSON.stringify(old));
+    expect(s).toEqual(old);
+    expect("course" in s).toBe(false);
+  });
+
+  it("round-trips a choice and a skip, and drops broken values", () => {
+    for (const s of [chooseCourse(emptyState(), 6, T0), skipCourse(emptyState())]) {
+      expect(parseState(JSON.stringify(s))).toEqual(s);
+    }
+    for (const course of [0, 7, 2.5, "3"]) {
+      const s = parseState(JSON.stringify({ ...emptyState(), course, courseAt: "today" }));
+      expect(s).toEqual(emptyState());
+    }
   });
 });

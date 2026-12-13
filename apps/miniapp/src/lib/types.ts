@@ -10,6 +10,7 @@ import type {
 
 export type {
   Catalog,
+  Course,
   ExamMeta,
   LocalText,
   Question,
