@@ -24,3 +24,12 @@ describe("texts", () => {
     expect(nameOf({ uk: "Хімія" })).toBe("Хімія");
   });
 });
+
+describe("subject courses", () => {
+  it("names the courses of a subject, or says it is on none", () => {
+    expect(t.subjectCourses([1, 2])).toBe("Вивчають на курсах: 1, 2");
+    expect(t.subjectCourses([])).toBe("Ще не на жодному курсі.");
+    setLang("en");
+    expect(t.subjectCourses([3])).toBe("Taught on courses: 3");
+  });
+});

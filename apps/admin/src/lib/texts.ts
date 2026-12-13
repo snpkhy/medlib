@@ -268,7 +268,7 @@ const uk = {
   removeFromCourse: "Прибрати",
   removeFromCourseLabel: (name: string, n: number) => `Прибрати «${name}» з ${n} курсу`,
   subjectCourses: (courses: readonly number[]) =>
-    courses.length > 0 ? `Курси: ${courses.join(", ")}` : "Ще не на жодному курсі.",
+    courses.length > 0 ? `Вивчають на курсах: ${courses.join(", ")}` : "Ще не на жодному курсі.",
   editCourses: "Змінити курси",
   confirmDeleteLesson: "Видалити урок цієї теми? Тест теми відкриватиметься одразу.",
   confirmDeleteTopic: (name: string, questions: number) =>
@@ -551,7 +551,7 @@ const en: Texts = {
   removeFromCourse: "Remove",
   removeFromCourseLabel: (name: string, n: number) => `Remove “${name}” from course ${n}`,
   subjectCourses: (courses: readonly number[]) =>
-    courses.length > 0 ? `Courses: ${courses.join(", ")}` : "Not on any course yet.",
+    courses.length > 0 ? `Taught on courses: ${courses.join(", ")}` : "Not on any course yet.",
   editCourses: "Change courses",
   confirmDeleteLesson: "Delete this topic's lesson? The topic's test will open right away.",
   confirmDeleteTopic: (name: string, questions: number) =>
