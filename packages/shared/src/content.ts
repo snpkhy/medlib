@@ -17,9 +17,18 @@ export interface TopicMeta {
   lesson?: true;
 }
 
+/** Years of study a subject can be taught on. */
+export const COURSES = [1, 2, 3, 4, 5, 6] as const;
+export type Course = (typeof COURSES)[number];
+
 export interface SubjectMeta {
   id: string;
   name: LocalText;
+  /**
+   * The courses the subject is taught on, in order (content API only). Absent when an editor has
+   * not put it on any course yet, and always absent in the app's static files.
+   */
+  courses?: Course[];
   topics: TopicMeta[];
 }
 
