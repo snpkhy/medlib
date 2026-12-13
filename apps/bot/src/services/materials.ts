@@ -54,15 +54,10 @@ const SYNC_SEARCH = `
   FROM materials m LEFT JOIN subjects s ON s.id = m.subject_id
   WHERE m.message_id = ?1 OR m.media_group_id = ${ALBUM}`;
 
-const RESULT = `
-  SELECT subject_id AS subjectId,
-    (SELECT COUNT(*) FROM materials WHERE media_group_id = ${ALBUM}) AS albumSize
-  FROM materials WHERE message_id = ?1`;
+const RESULT = "SELECT subject_id AS subjectId FROM materials WHERE message_id = ?1";
 
 export interface Indexed {
   subjectId: number | null;
-  /** False for the second and later stored posts of an album. */
-  firstOfAlbum: boolean;
 }
 
 /**
@@ -82,7 +77,7 @@ export async function indexMessage(
   const importGroup = message.chat.type === "private" ? post.mediaGroupId : null;
   const forMessage = (sql: string) => db.prepare(sql).bind(messageId);
 
-  const results = await db.batch<{ subjectId: number | null; albumSize: number }>([
+  const results = await db.batch<Indexed>([
     ...(tagged ? [] : [forMessage(CLEAR_ALBUM)]),
     db
       .prepare(UPSERT)
@@ -111,5 +106,5 @@ export async function indexMessage(
 
   const row = results.at(-1)?.results[0];
   if (!row) throw new Error(`Material ${messageId} was not stored`);
-  return { subjectId: row.subjectId, firstOfAlbum: row.albumSize <= 1 };
+  return row;
 }

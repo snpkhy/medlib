@@ -196,15 +196,25 @@ describe("albums", () => {
 });
 
 describe("posts without a subject", () => {
-  it("tells the admins once per new post or album, not on edits", async () => {
-    const first = await post(1, { media_group_id: "g", ...doc("1.pdf") });
-    const second = await post(2, { media_group_id: "g", ...doc("2.pdf") });
-    const edited = await edit(1, { media_group_id: "g", ...doc("1.pdf") });
+  it("tells the admins once per new post, not on edits", async () => {
+    const first = await post(1, doc("1.pdf"));
+    const edited = await edit(1, doc("1.pdf"));
     expect(first).toMatchObject([
       { method: "sendMessage", payload: { chat_id: ADMIN, text: texts.noSubject(1) } },
     ]);
     expect(JSON.stringify(first[0]?.payload.reply_markup)).toContain("a:tag:1");
-    expect([...second, ...edited]).toEqual([]);
+    expect(edited).toEqual([]);
+  });
+
+  // Telegram sends album items one by one, and the hashtags may come with a later one.
+  it("does not report album posts", async () => {
+    const first = await post(1, { media_group_id: "g", ...doc("1.pdf") });
+    const second = await post(2, {
+      media_group_id: "g",
+      ...doc("2.pdf"),
+      ...captioned(TAGGED),
+    });
+    expect([...first, ...second]).toEqual([]);
   });
 });
 

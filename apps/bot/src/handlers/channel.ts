@@ -11,8 +11,9 @@ export function registerChannel(bot: Bot, config: Config, db: D1Database): void 
     .use(async (ctx) => {
       const messageId = ctx.msg.message_id;
       const indexed = await indexMessage(db, ctx.msg, messageId);
-      // Admins hear about a new post or album once; edits would repeat it.
-      if (!ctx.channelPost || !indexed?.firstOfAlbum || indexed.subjectId !== null) return;
+      // Edits would repeat the alert. Albums are not reported: their hashtags may arrive with a
+      // later item, which this update cannot know.
+      if (!ctx.channelPost || ctx.msg.media_group_id || indexed?.subjectId !== null) return;
 
       const sent = await Promise.allSettled(
         [...config.adminIds].map((adminId) =>

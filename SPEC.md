@@ -207,7 +207,7 @@ The parser `lib/hashtags.ts` is a pure function fully covered by tests. Hashtags
 
 The type map (`лекція` → `lecture`, `методичка` → `study_guide`, `тести` → `tests`, `презентація` → `presentation`, `практична` → `practical`, `конспект` → `notes`, `підручник` → `textbook`, `питання` → `questions`) lives in code; the DB stores the English key in `type`.
 
-If no subject is found after parsing, the post is still indexed, and the bot notifies admins: "Post #{message_id} has no subject" with a button leading to the admin action (see §7.6).
+If no subject is found after parsing, the post is still indexed, and the bot notifies admins: "Post #{message_id} has no subject" with a button leading to the admin action (see §7.6). Album posts are not reported, because the hashtags may arrive with a later item; `/untagged` lists them.
 
 ### 7.3 Importing old posts
 
