@@ -3,6 +3,7 @@
  * writes, and the difference between them.
  */
 import type {
+  Course,
   ExamInput,
   LocalText,
   LogChange,
@@ -42,6 +43,11 @@ async function row(db: D1Database, sql: string, ...binds: string[]): Promise<Fie
   return fields;
 }
 
+/** Courses in the log: "1,2", or null for none. */
+const coursesField = (courses: readonly number[]): Fields => ({
+  courses: courses.length > 0 ? courses.join(",") : null,
+});
+
 export const before = {
   subject: (db: D1Database, id: string) =>
     row(db, "SELECT name_uk AS nameUk, name_en AS nameEn, position FROM subjects WHERE id = ?", id),
@@ -68,6 +74,14 @@ export const before = {
       "SELECT name_uk AS nameUk, name_en AS nameEn, subjects, position FROM exams WHERE id = ?",
       id,
     ),
+  /** Never null: the courses of an existing subject, which the route checks first. */
+  courses: async (db: D1Database, subjectId: string): Promise<Fields> => {
+    const { results } = await db
+      .prepare("SELECT course FROM subject_courses WHERE subject_id = ? ORDER BY course")
+      .bind(subjectId)
+      .all<{ course: number }>();
+    return coursesField(results.map((r) => r.course));
+  },
   user: (db: D1Database, email: string) => row(db, "SELECT role FROM users WHERE email = ?", email),
   lesson: (db: D1Database, subjectId: string, topicId: string) =>
     row(
@@ -113,6 +127,7 @@ export const after = {
     ),
   user: (role: Role): Fields => ({ role }),
   lesson: (input: LocalText): Fields => ({ lessonUk: input.uk, lessonEn: input.en ?? null }),
+  courses: (courses: Course[]): Fields => coursesField(courses),
 };
 
 /** The fields that differ, with both values when they are short enough to read in the log. */

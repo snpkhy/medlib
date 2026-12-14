@@ -11,6 +11,7 @@ import {
   type Me,
   normalizeEmail,
   type Parsed,
+  parseCourses,
   parseExam,
   parseLessonInput,
   parseQuestion,
@@ -170,6 +171,16 @@ async function handleAdmin(
     const old = await before.subject(db, a);
     await content.putSubject(db, a, input.value, caller.email);
     return saved(note, old, after.subject(input.value));
+  }
+
+  if (resource === "subjects" && parts.length === 3 && isId(a) && b === "courses") {
+    if (method !== "PUT") return error(405, "method not allowed");
+    const input = await readBody(request, parseCourses);
+    if ("response" in input) return input.response;
+    if (!(await content.subjectExists(db, a))) return error(404, "subject not found");
+    const old = await before.courses(db, a);
+    await content.putCourses(db, a, input.value, caller.email);
+    return saved(note, old, after.courses(input.value));
   }
 
   if (resource === "topics" && parts.length === 3 && isId(a) && isId(b)) {

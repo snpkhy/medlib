@@ -1,5 +1,5 @@
 /** Parses admin request bodies and path ids into typed values; shared by the API and the admin. */
-import type { LocalText, QuestionText } from "./content";
+import { COURSES, type Course, type LocalText, type QuestionText } from "./content";
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -151,6 +151,21 @@ export function parseExam(body: unknown): Parsed<ExamInput> {
     ok: true,
     value: { name: name.value, subjects: [...new Set(subjects as string[])], position: pos.value },
   };
+}
+
+export function isCourse(value: unknown): value is Course {
+  return (COURSES as readonly unknown[]).includes(value);
+}
+
+/** The courses of a subject, `{courses: [1, 2]}`; an empty list takes it off every course. */
+export function parseCourses(body: unknown): Parsed<Course[]> {
+  if (!isRecord(body)) return fail("body must be a JSON object");
+  const { courses } = body;
+  if (!Array.isArray(courses) || !courses.every(isCourse)) {
+    return fail(`courses must be a list of whole numbers ${COURSES[0]}–${COURSES.at(-1)}`);
+  }
+  if (new Set(courses).size !== courses.length) return fail("courses must not repeat a course");
+  return { ok: true, value: [...courses].sort((x, y) => x - y) };
 }
 
 // Admin users and roles

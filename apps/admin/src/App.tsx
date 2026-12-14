@@ -1,5 +1,6 @@
-import { type Catalog, canManageUsers } from "@medlib/shared";
+import { type Catalog, canEdit, canManageUsers } from "@medlib/shared";
 import {
+  GraduationCap,
   HeartPulse,
   LayoutGrid,
   LogOut,
@@ -23,6 +24,7 @@ import { THEME_CHOICES, type ThemeChoice } from "./lib/theme";
 import { useAsync } from "./lib/useAsync";
 import { useLang } from "./lib/useLang";
 import { useTheme } from "./lib/useTheme";
+import { CoursesScreen } from "./screens/CoursesScreen";
 import { ExamScreen } from "./screens/ExamScreen";
 import { Home } from "./screens/Home";
 import { LogsScreen } from "./screens/LogsScreen";
@@ -69,7 +71,10 @@ export function App() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `path` is the trigger, not an input
   useEffect(() => setMenuOpen(false), [path]);
 
-  const section = route.name === "users" || route.name === "logs" ? route.name : "content";
+  const section =
+    route.name === "users" || route.name === "logs" || route.name === "courses"
+      ? route.name
+      : "content";
   const navLink = (name: typeof section) =>
     section === name ? "nav-link nav-link--active" : "nav-link";
   return (
@@ -115,6 +120,16 @@ export function App() {
             <LayoutGrid size={19} />
             {t.content}
           </a>
+          {me.data && canEdit(me.data.role) && (
+            <a
+              className={navLink("courses")}
+              href={hrefOf({ name: "courses" })}
+              aria-current={section === "courses" ? "page" : undefined}
+            >
+              <GraduationCap size={19} />
+              {t.courses}
+            </a>
+          )}
           {me.data && canManageUsers(me.data.role) && (
             <a
               className={navLink("users")}
@@ -249,5 +264,7 @@ function Screen({ route, ...props }: ScreenProps & { route: Route }) {
       return <UsersScreen api={props.api} />;
     case "logs":
       return <LogsScreen api={props.api} catalog={props.catalog} />;
+    case "courses":
+      return <CoursesScreen {...props} />;
   }
 }

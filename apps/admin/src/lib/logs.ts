@@ -128,6 +128,7 @@ function valueText(change: LogChange, value: string | null | undefined): string 
     return Number.isInteger(index) ? String(index + 1) : value;
   }
   if (change.field === "role" && isRole(value)) return t.roleNames[value];
+  if (change.field === "courses") return value.split(",").join(", ");
   return value;
 }
 

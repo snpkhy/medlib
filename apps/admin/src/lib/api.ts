@@ -6,7 +6,9 @@ export type Target =
   | { kind: "topics"; subjectId: string; topicId: string }
   | { kind: "questions"; subjectId: string; topicId: string; n: string }
   | { kind: "lessons"; subjectId: string; topicId: string }
-  | { kind: "exams"; examId: string };
+  | { kind: "exams"; examId: string }
+  /** The list of courses of a subject; saved whole, never deleted. */
+  | { kind: "courses"; subjectId: string };
 
 /** Status 0 means the Access session ended and the request was sent to the sign-in page. */
 export class ApiError extends Error {
@@ -29,6 +31,9 @@ export interface UserList {
 }
 
 export function targetPath(target: Target): string {
+  if (target.kind === "courses") {
+    return `/v1/admin/subjects/${encodeURIComponent(target.subjectId)}/courses`;
+  }
   const ids = (() => {
     switch (target.kind) {
       case "subjects":

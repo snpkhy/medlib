@@ -13,6 +13,7 @@ const routes: Route[] = [
   { name: "exam", examId: null },
   { name: "users" },
   { name: "logs" },
+  { name: "courses" },
 ];
 
 describe("routes", () => {

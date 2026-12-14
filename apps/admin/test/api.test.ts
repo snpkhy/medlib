@@ -26,6 +26,9 @@ describe("targetPath", () => {
       "/v1/admin/questions/a/t/1.2",
     );
     expect(targetPath({ kind: "exams", examId: "krok1" })).toBe("/v1/admin/exams/krok1");
+    expect(targetPath({ kind: "courses", subjectId: "anatomy" })).toBe(
+      "/v1/admin/subjects/anatomy/courses",
+    );
   });
 });
 

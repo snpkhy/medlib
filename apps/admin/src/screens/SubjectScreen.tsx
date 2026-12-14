@@ -1,4 +1,4 @@
-import type { SubjectMeta } from "@medlib/shared";
+import { canEdit, type SubjectMeta } from "@medlib/shared";
 import { useState } from "react";
 import {
   AddLink,
@@ -11,7 +11,8 @@ import {
   useSubmit,
 } from "../components";
 import { examsUsing, subjectBody, subjectForm } from "../lib/forms";
-import { navigate } from "../lib/router";
+import { useMe } from "../lib/me";
+import { hrefOf, navigate } from "../lib/router";
 import { nameOf, t } from "../lib/texts";
 import type { ScreenProps } from "./types";
 
@@ -33,6 +34,7 @@ export function SubjectScreen({
         reload={reload}
         subject={subject}
       />
+      {subject && <SubjectCourses subject={subject} />}
       {subject && (
         <Section
           title={t.topics}
@@ -55,6 +57,24 @@ export function SubjectScreen({
         </Section>
       )}
     </>
+  );
+}
+
+function SubjectCourses({ subject }: { subject: SubjectMeta }) {
+  const edit = canEdit(useMe().role);
+  return (
+    <Section
+      title={t.courses}
+      action={
+        edit && (
+          <a className="button small" href={hrefOf({ name: "courses" })}>
+            {t.editCourses}
+          </a>
+        )
+      }
+    >
+      <p className="muted">{t.subjectCourses(subject.courses ?? [])}</p>
+    </Section>
   );
 }
 
