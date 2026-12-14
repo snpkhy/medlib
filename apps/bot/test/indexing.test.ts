@@ -330,6 +330,18 @@ describe("import by forwarding", () => {
       expect(await albums()).toEqual(["g", "g"]);
     });
 
+    it("returns a partly imported album to its channel group on a channel update", async () => {
+      await forward(ADMIN, 100, {
+        media_group_id: "fwd",
+        ...doc("a.pdf"),
+        ...captioned(TAGGED),
+      });
+      await edit(101, { media_group_id: "real", ...doc("b.pdf") });
+      await edit(100, { media_group_id: "real", ...doc("a.pdf"), ...captioned(TAGGED) });
+      expect(await meta()).toEqual([tagged(100), tagged(101)]);
+      expect((await rows()).map((r) => r.album)).toEqual(["real", "real"]);
+    });
+
     it("moves the items forwarded before the stored one into its group", async () => {
       await post(3, { media_group_id: "g", ...doc("3.pdf") });
       await forward(ADMIN, 1, item(1, TAGGED));

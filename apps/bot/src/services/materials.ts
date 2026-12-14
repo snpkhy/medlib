@@ -12,8 +12,8 @@ const CLEAR_ALBUM = `
   WHERE has_hashtags = 0 AND media_group_id =
     (SELECT media_group_id FROM materials WHERE message_id = ?1 AND has_hashtags = 1)`;
 
-// A forwarded album gets a new media_group_id (?15), so the stored one is kept: that of this post,
-// or of a post forwarded along with it.
+// A forwarded album gets a new media_group_id (?15), so a forward keeps the stored one: that of
+// this post, or of a post forwarded along with it. A channel post carries the real one, which wins.
 const UPSERT = `
   INSERT INTO materials (message_id, media_group_id, file_id, file_unique_id, file_name,
     mime_type, file_size, title, caption, subject_id, course, type, tags, has_hashtags,
@@ -22,7 +22,9 @@ const UPSERT = `
     COALESCE((SELECT media_group_id FROM materials WHERE import_group_id = ?15 LIMIT 1), ?2),
     ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
   ON CONFLICT(message_id) DO UPDATE SET
-    media_group_id = COALESCE(materials.media_group_id, excluded.media_group_id),
+    media_group_id = CASE WHEN excluded.import_group_id IS NULL
+      THEN COALESCE(excluded.media_group_id, materials.media_group_id)
+      ELSE COALESCE(materials.media_group_id, excluded.media_group_id) END,
     file_id = excluded.file_id, file_unique_id = excluded.file_unique_id,
     file_name = excluded.file_name, mime_type = excluded.mime_type,
     file_size = excluded.file_size, title = excluded.title, caption = excluded.caption,
@@ -31,7 +33,7 @@ const UPSERT = `
     import_group_id = COALESCE(excluded.import_group_id, materials.import_group_id),
     updated_at = datetime('now')`;
 
-// When this post was already stored in an album, the posts forwarded along with it move there.
+// The posts forwarded along with this one move to its album.
 const JOIN_IMPORT = `
   UPDATE materials SET media_group_id =
     (SELECT media_group_id FROM materials WHERE message_id = ?1)
@@ -98,7 +100,7 @@ export async function indexMessage(
         Number(tagged),
         importGroup,
       ),
-    ...(importGroup ? [forMessage(JOIN_IMPORT)] : []),
+    ...(post.mediaGroupId ? [forMessage(JOIN_IMPORT)] : []),
     forMessage(SYNC_ALBUM),
     forMessage(SYNC_SEARCH),
     forMessage(RESULT),
