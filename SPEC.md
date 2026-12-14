@@ -193,6 +193,7 @@ Keep `materials_fts` in sync either in the `materials.ts` service on insert/upda
 - Upsert by `message_id` (`INSERT … ON CONFLICT(message_id) DO UPDATE`).
 - **Albums:** each album item arrives as a separate update with the same `media_group_id`; the caption is usually only on the first item. If an album item has no hashtags, inherit `subject_id`, `course`, `type`, `tags` from the stored item with the same `media_group_id` that has hashtags and the lowest `message_id` (items with their own hashtags keep theirs); if the caption with hashtags arrives later, update the whole album.
 - `edited_channel_post` → re-parse and update.
+- If a post cannot be stored, tell the admins its `message_id`: the webhook still answers 200, so Telegram does not resend it, and an admin forwards it (§7.3).
 
 ### 7.2 Hashtag convention
 

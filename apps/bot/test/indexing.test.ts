@@ -8,9 +8,9 @@ import { texts } from "../src/texts";
 const CHANNEL = -1001;
 const ADMIN = 7;
 
-async function send(update: Omit<Update, "update_id">) {
+async function send(update: Omit<Update, "update_id">, db: D1Database = env.DB) {
   const config = parseConfig({ ...env, CHANNEL_ID: `${CHANNEL}`, ADMIN_IDS: `${ADMIN}` });
-  const bot = createBot(config, env.DB);
+  const bot = createBot(config, db);
   bot.botInfo = { id: 1, is_bot: true, first_name: "B", username: "b" } as typeof bot.botInfo;
   const calls: { method: string; payload: Record<string, unknown> }[] = [];
   bot.api.config.use(async (_prev, method, payload) => {
@@ -237,6 +237,22 @@ describe("posts without a subject", () => {
       ...captioned(TAGGED),
     });
     expect([...first, ...second]).toEqual([]);
+  });
+});
+
+describe("indexing failures", () => {
+  it("tells the admins which post was not stored", async () => {
+    const down = {
+      prepare: (sql: string) => env.DB.prepare(sql),
+      batch: () => Promise.reject(new Error("D1 is down")),
+    } as unknown as D1Database;
+    const calls = await send(
+      { channel_post: { message_id: 5, date: 0, chat, ...doc("a.pdf") } as never },
+      down,
+    );
+    expect(calls).toMatchObject([
+      { method: "sendMessage", payload: { chat_id: ADMIN, text: texts.notIndexed(5) } },
+    ]);
   });
 });
 

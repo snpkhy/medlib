@@ -178,7 +178,8 @@ Every new or edited channel post is indexed. Its hashtags set the course (`#2к�
 the type (`#лекція`, `#методичка`, `#тести`, …) and the subject (slug or alias, `#анатомія`,
 `#фарма`); the rest are kept as tags. Posts of an album without hashtags of their own take those of its first post that has them. The
 bot tells the admins about a new post without a subject, but not about album posts, because the
-hashtags of an album may arrive with a later item. See [SPEC.md](SPEC.md) §7.2.
+hashtags of an album may arrive with a later item. It also tells them when a post could not be
+stored: the webhook does not ask Telegram to resend it, so forward it to the bot. See [SPEC.md](SPEC.md) §7.2.
 
 The bot cannot read channel history: an admin (`ADMIN_IDS`) imports old posts by forwarding them
 to it. It reacts 👍, 🤔 when the post has no subject, or 🤷 when the post has nothing to index. A post that the channel itself forwarded
