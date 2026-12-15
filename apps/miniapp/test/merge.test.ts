@@ -64,6 +64,35 @@ describe("mergeState", () => {
     expect(mergeState(chosen, emptyState())).toMatchObject({ theme: "dark", lang: "en" });
   });
 
+  it("takes the course from the side that chose it last", () => {
+    const early: State = { ...emptyState(), course: 2, courseAt: T0 };
+    const late: State = { ...emptyState(), course: null, courseAt: T0 + 1 };
+    expect(mergeState(early, late)).toMatchObject({ course: null, courseAt: T0 + 1 });
+    expect(mergeState(late, early)).toMatchObject({ course: null, courseAt: T0 + 1 });
+  });
+
+  it("does not let a later theme change bring an old course back", () => {
+    const stale: State = {
+      ...emptyState(),
+      course: 1,
+      courseAt: T0,
+      theme: "dark",
+      prefsAt: T0 + 9,
+    };
+    const fresh: State = { ...emptyState(), course: 2, courseAt: T0 + 1 };
+    expect(mergeState(stale, fresh)).toMatchObject({ course: 2, theme: "dark" });
+  });
+
+  it("prefers a course to a skip or to none, when neither is dated", () => {
+    const skipped: State = { ...emptyState(), course: null };
+    const chosen: State = { ...emptyState(), course: 4, courseAt: T0 };
+    expect(mergeState(skipped, chosen).course).toBe(4);
+    expect(mergeState(chosen, skipped).course).toBe(4);
+    expect(mergeState(skipped, emptyState()).course).toBeNull();
+    expect(mergeState(emptyState(), skipped).course).toBeNull();
+    expect(mergeState(emptyState(), emptyState()).course).toBeUndefined();
+  });
+
   it("keeps this device's unfinished test", () => {
     const mine = newSession("topic", { uk: "x" }, ["a"], T0);
     const theirs = newSession("topic", { uk: "y" }, ["b"], T0 + 1);

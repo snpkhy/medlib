@@ -1,19 +1,21 @@
 import { Fragment, type ReactNode, useEffect } from "react";
 import { activeTab, TabBar } from "./components/TabBar";
 import { ErrorState, Loading } from "./components/ui";
+import { needsCoursePick } from "./lib/course";
 import { loadCatalog } from "./lib/data";
 import { resolveLang } from "./lib/i18n";
 import { labParent } from "./lib/lab";
 import { parseLessonPath, topicEntry } from "./lib/lesson";
 import type { State } from "./lib/progress";
 import { up, useRoute } from "./lib/router";
-import { useAppState } from "./lib/store";
+import { useAppState, useSyncing } from "./lib/store";
 import { onTgThemeChange, tgBackButton, tgSetColors } from "./lib/tg";
 import { BACKGROUND, resolveTheme } from "./lib/theme";
 import type { Catalog } from "./lib/types";
 import { useAsync } from "./lib/useAsync";
 import { AtlasModel } from "./screens/Atlas";
 import { Calc } from "./screens/Calc";
+import { CoursePick } from "./screens/CoursePick";
 import { Ecg } from "./screens/Ecg";
 import { Home } from "./screens/Home";
 import { Krok } from "./screens/Krok";
@@ -75,7 +77,7 @@ function withCatalog(route: string, catalog: Catalog, state: State): ReactNode {
   }
   if (route === "/krok") return <Krok catalog={catalog} state={state} />;
   if (route === "/profile") return <Profile catalog={catalog} state={state} />;
-  return <Home state={state} />;
+  return <Home catalog={catalog} state={state} />;
 }
 
 /** Lab screens work without the question catalog. */
@@ -96,6 +98,7 @@ export function App() {
   const state = useAppState();
   const catalog = useAsync("catalog", loadCatalog);
   useTheme(state.theme);
+  const syncing = useSyncing();
 
   const lang = resolveLang(state);
   useEffect(() => {
@@ -112,6 +115,15 @@ export function App() {
     return (
       <main className="app">
         <Quiz state={state} />
+      </main>
+    );
+  }
+
+  // Asked over whatever tab the app was opened on; a running test is not interrupted.
+  if (catalog.data && !syncing && needsCoursePick(catalog.data, state.course)) {
+    return (
+      <main className="app">
+        <CoursePick />
       </main>
     );
   }

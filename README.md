@@ -248,6 +248,16 @@ To import or refresh the questions of a subject from a MedQuiz single-file build
 node apps/miniapp/scripts/import-medquiz.mjs path/to/index.html anatomy
 ```
 
+### Courses
+
+When the content API puts subjects on courses, the app asks the student's course (1–6) on first
+start, with a way to skip; the profile changes it later. The home screen then lists that course's
+subjects, with "Усі курси" leading to the subjects tab. That tab shows the course's subjects first
+and all the others under "Усі курси", including the ones on no course. STEP 1 opens from the 3rd
+course and STEP 2 from the 5th; without a chosen course both are open. The course only filters what
+is shown: answers and statistics are not split by it. With the static files, or while no subject has
+a course, none of this appears.
+
 ### Deploy and connect to the bot
 
 1. `pnpm deploy:miniapp` — builds and uploads to Cloudflare Pages (project `medlib-miniapp`,
@@ -345,7 +355,8 @@ and mock exams. It is step 1 of moving the question bank out of static files; st
   state, merges it into the local one and saves the result; offline or on an error it goes on with
   `localStorage` and tries again later. The merge (`lib/merge.ts`) keeps the later answer to each
   question, unites days, mock exams and read lessons, and takes theme and language from the device
-  that chose them last. An unfinished test stays on its device. Resetting progress also clears the
+  that chose them last; the course is taken the same way, with its own date, and a skipped question never
+  replaces a chosen course. An unfinished test stays on its device. Resetting progress also clears the
   saved state; made offline, the reset is sent before the next read, with the time it was made. Another device that sees a
   `resetAt` it has not applied yet first drops what it recorded before that time (answers, days,
   mock exams, read lessons, unfinished test), keeps theme and language, and remembers the time in

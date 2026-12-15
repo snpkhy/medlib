@@ -37,8 +37,27 @@ function mergePrefs(local: State, remote: State): Pick<State, "theme" | "lang" |
 }
 
 /**
+ * Course: the side that chose it last wins. Undated on both sides, a chosen course beats a skip,
+ * and a skip beats not having been asked.
+ */
+function mergeCourse(local: State, remote: State): Pick<State, "course" | "courseAt"> {
+  const mine = local.courseAt ?? 0;
+  const theirs = remote.courseAt ?? 0;
+  let winner = mine > theirs ? local : remote;
+  if (mine === theirs) {
+    const useLocal = typeof local.course === "number" || remote.course === undefined;
+    winner = useLocal ? local : remote;
+  }
+  const { course, courseAt } = winner;
+  return {
+    ...(course !== undefined ? { course } : {}),
+    ...(courseAt ? { courseAt } : {}),
+  };
+}
+
+/**
  * Forgets what was recorded before a reset made at `resetAt`, unless that reset is applied
- * already; theme and language stay. Read lessons carry no date, so all of them go.
+ * already; theme, language and course stay. Read lessons carry no date, so all of them go.
  */
 export function applyReset(state: State, resetAt: number): State {
   if ((state.resetAt ?? 0) >= resetAt) return state;
@@ -81,5 +100,6 @@ export function mergeState(local: State, remote: State): State {
     exams: mergeExams(local.exams, remote.exams),
     read: [...new Set([...local.read, ...remote.read])],
     ...mergePrefs(local, remote),
+    ...mergeCourse(local, remote),
   };
 }

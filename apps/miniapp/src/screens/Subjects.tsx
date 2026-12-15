@@ -13,6 +13,7 @@ import {
   Shuffle,
 } from "lucide-react";
 import { ErrorState, Header, ProgressBar, SectionLabel } from "../components/ui";
+import { myCourse, splitByCourse } from "../lib/course";
 import { percent } from "../lib/format";
 import { dict, useT } from "../lib/i18n";
 import { hasRead, lessonPath, topicEntry } from "../lib/lesson";
@@ -38,7 +39,7 @@ const ICONS: Record<string, LucideIcon> = {
   physics: Atom,
 };
 
-function SubjectIcon({ id }: { id: string }) {
+export function SubjectIcon({ id }: { id: string }) {
   const Icon = ICONS[id] ?? BookOpen;
   return (
     <span className="row-icon">
@@ -47,46 +48,75 @@ function SubjectIcon({ id }: { id: string }) {
   );
 }
 
-export function Subjects({ catalog, state }: { catalog: Catalog; state: State }) {
+function SubjectCard({ subject, state }: { subject: SubjectMeta; state: State }) {
   const { t, lang } = useT();
+  if (subject.topics.length === 0) {
+    return (
+      <div className="card card--soon">
+        <span className="card-head">
+          <SubjectIcon id={subject.id} />
+          <strong>{loc(subject.name, lang)}</strong>
+          <span className="badge">{t.subjects.soon}</span>
+        </span>
+      </div>
+    );
+  }
+  const total = tally(state, subjectQids(subject));
+  return (
+    <button
+      type="button"
+      className="card card--link"
+      onClick={() => navigate(`/subjects/${subject.id}`)}
+    >
+      <span className="card-head">
+        <SubjectIcon id={subject.id} />
+        <strong>{loc(subject.name, lang)}</strong>
+        <ChevronRight size={20} className="chev" />
+      </span>
+      <small>
+        {t.subjects.summary(t.n.topics(subject.topics.length), t.n.questions(total.total))}
+      </small>
+      <ProgressBar value={percent(total.answered, total.total)} />
+      <small>{t.subjects.done(total.answered, total.total)}</small>
+    </button>
+  );
+}
+
+function SubjectCards({ subjects, state }: { subjects: SubjectMeta[]; state: State }) {
+  return (
+    <div className="stack stack--cards">
+      {subjects.map((s) => (
+        <SubjectCard key={s.id} subject={s} state={state} />
+      ))}
+    </div>
+  );
+}
+
+export function Subjects({ catalog, state }: { catalog: Catalog; state: State }) {
+  const { t } = useT();
+  const course = myCourse(catalog, state.course);
+  const parts = course === null ? null : { course, ...splitByCourse(catalog, course) };
   return (
     <>
       <Header title={t.subjects.title} icon={<BookOpen size={22} />} />
-      <div className="stack stack--cards">
-        {catalog.subjects.map((s) => {
-          if (s.topics.length === 0) {
-            return (
-              <div key={s.id} className="card card--soon">
-                <span className="card-head">
-                  <SubjectIcon id={s.id} />
-                  <strong>{loc(s.name, lang)}</strong>
-                  <span className="badge">{t.subjects.soon}</span>
-                </span>
-              </div>
-            );
-          }
-          const total = tally(state, subjectQids(s));
-          return (
-            <button
-              key={s.id}
-              type="button"
-              className="card card--link"
-              onClick={() => navigate(`/subjects/${s.id}`)}
-            >
-              <span className="card-head">
-                <SubjectIcon id={s.id} />
-                <strong>{loc(s.name, lang)}</strong>
-                <ChevronRight size={20} className="chev" />
-              </span>
-              <small>
-                {t.subjects.summary(t.n.topics(s.topics.length), t.n.questions(total.total))}
-              </small>
-              <ProgressBar value={percent(total.answered, total.total)} />
-              <small>{t.subjects.done(total.answered, total.total)}</small>
-            </button>
-          );
-        })}
-      </div>
+      {parts === null ? (
+        <SubjectCards subjects={catalog.subjects} state={state} />
+      ) : (
+        <>
+          <SectionLabel>{t.course.subjects(parts.course)}</SectionLabel>
+          {parts.mine.length === 0 ? (
+            <p className="note">{t.course.none(parts.course)}</p>
+          ) : (
+            <SubjectCards subjects={parts.mine} state={state} />
+          )}
+          {parts.rest.length > 0 && (
+            <>
+              <SectionLabel>{t.course.all}</SectionLabel>
+              <SubjectCards subjects={parts.rest} state={state} />
+            </>
+          )}
+        </>
+      )}
     </>
   );
 }

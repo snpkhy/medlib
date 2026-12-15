@@ -1,13 +1,14 @@
 import { User } from "lucide-react";
 import { useState } from "react";
 import { Header, SectionLabel, Segmented } from "../components/ui";
+import { hasCourses } from "../lib/course";
 import { duration, percent } from "../lib/format";
 import { useT } from "../lib/i18n";
 import { type State, streak, tally, totals } from "../lib/progress";
 import { actions, progressSynced } from "../lib/store";
 import { inTelegram, tgUser } from "../lib/tg";
 import { resolveTheme } from "../lib/theme";
-import { type Catalog, subjectQids } from "../lib/types";
+import { type Catalog, COURSES, subjectQids } from "../lib/types";
 
 export function Profile({ catalog, state }: { catalog: Catalog; state: State }) {
   const { t, lang } = useT();
@@ -58,6 +59,21 @@ export function Profile({ catalog, state }: { catalog: Catalog; state: State }) 
           <span>{t.n.daysInRow(days)}</span>
         </div>
       </div>
+
+      {hasCourses(catalog) && (
+        <>
+          <SectionLabel>{t.course.label}</SectionLabel>
+          <Segmented
+            label={t.course.label}
+            value={state.course ?? 0}
+            onChange={(value) => actions.chooseCourse(value || null)}
+            options={[
+              ...COURSES.map((n) => ({ value: n, label: String(n) })),
+              { value: 0 as const, label: t.course.any },
+            ]}
+          />
+        </>
+      )}
 
       <SectionLabel>{t.profile.language}</SectionLabel>
       <Segmented

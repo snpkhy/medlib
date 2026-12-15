@@ -1,6 +1,7 @@
 import { ArrowRight, GraduationCap, Timer } from "lucide-react";
 import { useState } from "react";
 import { ErrorState, Header, ProgressBar, SectionLabel, Segmented } from "../components/ui";
+import { examOpensAt, myCourse } from "../lib/course";
 import { clock, percent } from "../lib/format";
 import { dict, useT } from "../lib/i18n";
 import {
@@ -32,6 +33,7 @@ export function Krok({ catalog, state }: { catalog: Catalog; state: State }) {
   const size = sizes.find((n) => n === wanted) ?? sizes[0] ?? all.length;
   // Results saved before there were several exams belong to the first one.
   const history = state.exams.filter((e) => (e.exam ?? first?.id) === exam.id);
+  const opensAt = examOpensAt(exam, myCourse(catalog, state.course));
 
   const start = () => {
     actions.startSession(
@@ -70,6 +72,12 @@ export function Krok({ catalog, state }: { catalog: Catalog; state: State }) {
           <button type="button" className="btn btn--primary" onClick={() => navigate("/quiz")}>
             {t.common.continue} <ArrowRight size={20} />
           </button>
+        </section>
+      ) : opensAt !== null ? (
+        <section className="hero">
+          <p className="eyebrow">{t.krok.heroLabel}</p>
+          <h3>{t.course.opensAt(loc(exam.name, lang), opensAt)}</h3>
+          <p>{t.course.opensAtText}</p>
         </section>
       ) : all.length === 0 ? (
         <section className="hero">
