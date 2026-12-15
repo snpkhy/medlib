@@ -169,6 +169,12 @@ CREATE VIRTUAL TABLE materials_fts USING fts5(
   content='',                               -- contentless, kept in sync by triggers/code
   tokenize = 'unicode61 remove_diacritics 2'
 );
+
+-- 0003_materials_has_hashtags.sql
+
+ALTER TABLE materials ADD COLUMN has_hashtags INTEGER NOT NULL DEFAULT 0; -- the album copies this post's metadata
+ALTER TABLE materials ADD COLUMN import_group_id TEXT;                    -- links the items of a forwarded album
+CREATE INDEX idx_materials_import_group ON materials (import_group_id);
 ```
 
 Keep `materials_fts` in sync either in the `materials.ts` service on insert/update/delete (rowid = `materials.id`) or via triggers. Pick one approach and document it.
@@ -180,13 +186,14 @@ Keep `materials_fts` in sync either in the `materials.ts` service on insert/upda
 ### 7.1 Indexing channel posts
 
 - `channel_post` handler: ignore anything where `chat.id !== CHANNEL_ID`.
-- Take the file from `document`, `photo` (largest size), `video`, `audio`; text-only posts are indexed too (`file_id = NULL`).
+- Take the file from `document`, `photo` (largest size), `video`, `audio`; text-only posts are indexed too (`file_id = NULL`). GIF (`animation`) posts are skipped.
 - `title` = `file_name`, otherwise the first non-empty line of caption/text (truncated to 120 chars).
 - Parse hashtags from `caption_entities` / `entities` of type `hashtag` (not with a regex over the text) → §7.2.
 - Store `caption` with hashtags stripped.
 - Upsert by `message_id` (`INSERT … ON CONFLICT(message_id) DO UPDATE`).
-- **Albums:** each album item arrives as a separate update with the same `media_group_id`; the caption is usually only on the first item. If an album item has no hashtags, inherit `subject_id`, `course`, `type`, `tags` from an already stored item with the same `media_group_id`; if the caption with hashtags arrives later, update the whole album.
+- **Albums:** each album item arrives as a separate update with the same `media_group_id`; the caption is usually only on the first item. If an album item has no hashtags, inherit `subject_id`, `course`, `type`, `tags` from the stored item with the same `media_group_id` that has hashtags and the lowest `message_id` (items with their own hashtags keep theirs); if the caption with hashtags arrives later, update the whole album.
 - `edited_channel_post` → re-parse and update.
+- If a post cannot be stored, tell the admins its `message_id`: the webhook still answers 200, so Telegram does not resend it, and an admin forwards it (§7.3).
 
 ### 7.2 Hashtag convention
 
@@ -201,7 +208,7 @@ The parser `lib/hashtags.ts` is a pure function fully covered by tests. Hashtags
 
 The type map (`лекція` → `lecture`, `методичка` → `study_guide`, `тести` → `tests`, `презентація` → `presentation`, `практична` → `practical`, `конспект` → `notes`, `підручник` → `textbook`, `питання` → `questions`) lives in code; the DB stores the English key in `type`.
 
-If no subject is found after parsing, the post is still indexed, and the bot notifies admins: "Post #{message_id} has no subject" with a button leading to the admin action (see §7.6).
+If no subject is found after parsing, the post is still indexed, and the bot notifies admins: "Post #{message_id} has no subject" with a button leading to the admin action (see §7.6). Album posts are not reported, because the hashtags may arrive with a later item; `/untagged` lists them.
 
 ### 7.3 Importing old posts
 

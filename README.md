@@ -11,7 +11,7 @@ Full specification: [SPEC.md](SPEC.md).
 | Phase | Scope                                                                                   | Status |
 | ----- | --------------------------------------------------------------------------------------- | ------ |
 | 1     | Skeleton: monorepo, wrangler envs, `/health`, `/webhook`, `/start`, migrations, scripts | ✅     |
-| 2     | Indexing channel posts, hashtags, import by forwarding                                  | ⏳     |
+| 2     | Indexing channel posts, hashtags, import by forwarding                                  | ✅     |
 | 3     | Access control and delivery                                                             | ⏳     |
 | 4     | Catalog navigation                                                                      | ⏳     |
 | 5     | Search (FTS5)                                                                           | ⏳     |
@@ -171,6 +171,19 @@ A quick tunnel gets a new address on every start. After a restart update `MINIAP
 the tunnel runs, so stop the tunnels when you are done.
 
 Logs of the deployed dev Worker: `pnpm --filter @medlib/bot exec wrangler tail --env dev`.
+
+## Indexing materials
+
+Every new or edited channel post is indexed. Its hashtags set the course (`#2курс` or `#курс2`),
+the type (`#лекція`, `#методичка`, `#тести`, …) and the subject (slug or alias, `#анатомія`,
+`#фарма`); the rest are kept as tags. Posts of an album without hashtags of their own take those of its first post that has them. The
+bot tells the admins about a new post without a subject, but not about album posts, because the
+hashtags of an album may arrive with a later item. It also tells them when a post could not be
+stored: the webhook does not ask Telegram to resend it, so forward it to the bot. See [SPEC.md](SPEC.md) §7.2.
+
+The bot cannot read channel history: an admin (`ADMIN_IDS`) imports old posts by forwarding them
+to it. It reacts 👍, 🤔 when the post has no subject, or 🤷 when the post has nothing to index. A post that the channel itself forwarded
+from elsewhere keeps its first source, so it cannot be imported this way.
 
 ## Study app (`apps/miniapp`)
 

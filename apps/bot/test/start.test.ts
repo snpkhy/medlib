@@ -15,6 +15,7 @@ async function sendStart(miniAppUrl: string) {
       MINIAPP_URL: miniAppUrl,
       DB: {} as D1Database,
     }),
+    {} as D1Database,
   );
   bot.botInfo = {
     id: 123456,

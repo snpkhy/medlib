@@ -11,3 +11,7 @@ export function mainMenuKeyboard(miniAppUrl: string | null = null): InlineKeyboa
   if (miniAppUrl) keyboard.webApp(texts.menu.tests, miniAppUrl).row();
   return keyboard.text(texts.menu.help, "m:help");
 }
+
+export function noSubjectKeyboard(messageId: number): InlineKeyboard {
+  return new InlineKeyboard().text(texts.assignSubject, `a:tag:${messageId}`);
+}
