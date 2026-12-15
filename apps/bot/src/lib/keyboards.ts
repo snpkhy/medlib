@@ -1,6 +1,12 @@
 import { InlineKeyboard } from "grammy";
 import { texts } from "../texts";
-import { type CatalogCourse, type CatalogType, deliverData, encodeBrowse } from "./callback";
+import {
+  type CatalogCourse,
+  type CatalogType,
+  deliverData,
+  encodeBrowse,
+  MENU_DATA,
+} from "./callback";
 
 /** @param miniAppUrl when set, adds a button that opens the tests Mini App. */
 export function mainMenuKeyboard(miniAppUrl: string | null = null): InlineKeyboard {
@@ -51,7 +57,7 @@ export function coursesKeyboard(): InlineKeyboard {
   return keyboard
     .text(texts.catalog.noCourse, encodeBrowse({ level: "subjects", course: null }))
     .row()
-    .text(texts.catalog.menu, "m:menu");
+    .text(texts.catalog.menu, MENU_DATA);
 }
 
 export function subjectsKeyboard(
@@ -64,7 +70,7 @@ export function subjectsKeyboard(
   }
   return keyboard
     .text(texts.catalog.changeCourse, encodeBrowse({ level: "courses" }))
-    .text(texts.catalog.menu, "m:menu");
+    .text(texts.catalog.menu, MENU_DATA);
 }
 
 export function typesKeyboard(
@@ -79,7 +85,7 @@ export function typesKeyboard(
   }
   return keyboard
     .text(texts.catalog.back, encodeBrowse({ level: "subjects", course }))
-    .text(texts.catalog.menu, "m:menu");
+    .text(texts.catalog.menu, MENU_DATA);
 }
 
 export function materialsKeyboard(
@@ -93,10 +99,12 @@ export function materialsKeyboard(
   }
   const toPage = (page: number) =>
     encodeBrowse({ level: "materials", course, subjectId, type, page });
-  if (list.page > 0) keyboard.text(texts.catalog.previous, toPage(list.page - 1));
-  if (list.page < list.pages - 1) keyboard.text(texts.catalog.next, toPage(list.page + 1));
-  if (list.pages > 1) keyboard.row();
+  const hasPrevious = list.page > 0;
+  const hasNext = list.page < list.pages - 1;
+  if (hasPrevious) keyboard.text(texts.catalog.previous, toPage(list.page - 1));
+  if (hasNext) keyboard.text(texts.catalog.next, toPage(list.page + 1));
+  if (hasPrevious || hasNext) keyboard.row();
   return keyboard
     .text(texts.catalog.back, encodeBrowse({ level: "types", course, subjectId }))
-    .text(texts.catalog.menu, "m:menu");
+    .text(texts.catalog.menu, MENU_DATA);
 }

@@ -4,6 +4,28 @@ import { type Browse, decodeBrowse, deliverData, encodeBrowse } from "../src/lib
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
 describe("browse callback data", () => {
+  it.each<[string, Browse]>([
+    ["course 7", { level: "subjects", course: 7 }],
+    ["course 0", { level: "subjects", course: 0 }],
+    ["subject 0", { level: "types", course: 1, subjectId: 0 }],
+    ["fractional subject", { level: "types", course: 1, subjectId: 1.5 }],
+    ["unsafe subject", { level: "types", course: 1, subjectId: 2 ** 53 }],
+    ["negative page", { level: "materials", course: 1, subjectId: 1, type: null, page: -1 }],
+    ["fractional page", { level: "materials", course: 1, subjectId: 1, type: null, page: 0.5 }],
+    ["page 1000000", { level: "materials", course: 1, subjectId: 1, type: null, page: 1_000_000 }],
+  ])("refuses to encode %s, which decodeBrowse would reject", (_name, browse) => {
+    expect(() => encodeBrowse(browse)).toThrow();
+  });
+
+  it("rejects a subject id too large for a safe integer", () => {
+    expect(decodeBrowse("b:c1:s9007199254740992")).toBeNull();
+    expect(decodeBrowse("b:c1:s9007199254740991")).toEqual({
+      level: "types",
+      course: 1,
+      subjectId: 9007199254740991,
+    });
+  });
+
   it.each<[Browse, string]>([
     [{ level: "courses" }, "b"],
     [{ level: "subjects", course: 2 }, "b:c2"],

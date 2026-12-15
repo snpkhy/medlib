@@ -105,6 +105,12 @@ describe("catalog keyboards", () => {
     expect(rows).toHaveLength(2);
   });
 
+  it("keeps the arrow off the Назад row when the page is past the last one", () => {
+    const rows = buttons(materialsKeyboard(at, { items: [], page: 2, pages: 1 }));
+    expect(rows[0]).toEqual([["◀️", "b:c2:s1:tlecture:p1"]]);
+    expect(rows).toHaveLength(2);
+  });
+
   it("cuts long titles to 40 characters and names untitled materials", () => {
     const rows = buttons(
       materialsKeyboard(at, { items: [item(5, "А".repeat(60)), item(6, null)], page: 0, pages: 1 }),
