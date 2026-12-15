@@ -69,10 +69,10 @@ medlib/
 │       │   │   ├── start.ts
 │       │   │   ├── browse.ts       # button navigation
 │       │   │   ├── search.ts
-│       │   │   ├── deliver.ts      # sending a material
+│       │   │   ├── delivery.ts     # sending a material
+│       │   │   ├── access.ts       # channel membership check
 │       │   │   └── admin.ts
 │       │   ├── middleware/
-│       │   │   ├── membership.ts   # channel membership check
 │       │   │   └── admin.ts
 │       │   ├── services/
 │       │   │   ├── materials.ts    # materials repository
@@ -267,10 +267,10 @@ Access only for `ADMIN_IDS` (middleware). Commands:
 
 Middleware `membership.ts` runs for all user updates in private chats (except admins):
 
-1. Look up `user_id` in `membership_cache`; if the entry is newer than `MEMBERSHIP_TTL_SECONDS`, use it.
+1. Look up `user_id` in `membership_cache`; if the entry is newer than `MEMBERSHIP_TTL_SECONDS`, use it. Only a member entry is reused: a non-member is asked about again, so a user who has just joined gets in at once.
 2. Otherwise call `getChatMember(CHANNEL_ID, user_id)`. Member = status `creator`, `administrator`, `member`, or `restricted` with `is_member = true`.
 3. Store the result in the cache.
-4. Not a member → message "Бот доступний лише учасникам каналу" (The bot is available to channel members only); the update is not processed further.
+4. Not a member → message "Бот доступний лише учасникам каналу" (The bot is available to channel members only) with how to join; the update is not processed further. A user Telegram does not know in the channel (`400 user not found`) is not a member.
 
 The bot must be a channel admin for this to work.
 
@@ -291,7 +291,7 @@ Telegram's limit is 64 bytes. The codec in `lib/callback.ts` uses a compact form
 
 ## 9. Error handling and logging
 
-- `bot.catch` logs the error (`console.error`, visible in `wrangler tail`) and, if possible, replies to the user with a neutral "Щось пішло не так, спробуй ще раз" (Something went wrong, try again).
+- The error boundary (`bot.errorBoundary`; `bot.catch` is never called under `webhookCallback`) logs the error (`console.error`, visible in `wrangler tail`) and, if possible, replies to the user with a neutral "Щось пішло не так, спробуй ще раз" (Something went wrong, try again).
 - Telegram API errors on delivery (`message to copy not found` etc.) are handled explicitly (§7.4).
 - The worker always returns `200` to Telegram for valid webhook requests even if a handler failed (so Telegram doesn't retry forever); the error is only logged.
 

@@ -1,10 +1,10 @@
-import type { Bot, InlineKeyboard } from "grammy";
+import type { Composer, Context, InlineKeyboard } from "grammy";
 import type { Config } from "../env";
 import { noSubjectKeyboard } from "../lib/keyboards";
 import { type Indexed, indexMessage } from "../services/materials";
 import { texts } from "../texts";
 
-export function registerChannel(bot: Bot, config: Config, db: D1Database): void {
+export function registerChannel(bot: Composer<Context>, config: Config, db: D1Database): void {
   bot
     .on(["channel_post", "edited_channel_post"])
     .filter((ctx) => ctx.chat.id === config.channelId)

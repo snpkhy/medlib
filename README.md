@@ -12,7 +12,7 @@ Full specification: [SPEC.md](SPEC.md).
 | ----- | --------------------------------------------------------------------------------------- | ------ |
 | 1     | Skeleton: monorepo, wrangler envs, `/health`, `/webhook`, `/start`, migrations, scripts | ✅     |
 | 2     | Indexing channel posts, hashtags, import by forwarding                                  | ✅     |
-| 3     | Access control and delivery                                                             | ⏳     |
+| 3     | Access control and delivery                                                             | ✅     |
 | 4     | Catalog navigation                                                                      | ⏳     |
 | 5     | Search (FTS5)                                                                           | ⏳     |
 | 6     | Admin commands                                                                          | ⏳     |

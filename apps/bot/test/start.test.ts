@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { createBot } from "../src/bot";
 import { parseConfig } from "../src/env";
@@ -13,9 +14,9 @@ async function sendStart(miniAppUrl: string) {
       PROTECT_CONTENT: "false",
       MEMBERSHIP_TTL_SECONDS: "3600",
       MINIAPP_URL: miniAppUrl,
-      DB: {} as D1Database,
+      DB: env.DB,
     }),
-    {} as D1Database,
+    env.DB,
   );
   bot.botInfo = {
     id: 123456,
@@ -25,7 +26,10 @@ async function sendStart(miniAppUrl: string) {
   } as typeof bot.botInfo;
 
   const sent: { text?: string; reply_markup?: unknown }[] = [];
-  bot.api.config.use(async (_prev, _method, payload) => {
+  bot.api.config.use(async (_prev, method, payload) => {
+    if (method === "getChatMember") {
+      return { ok: true, result: { status: "member", user: { id: 1 } } } as never;
+    }
     sent.push(payload as (typeof sent)[number]);
     return { ok: true, result: true } as never;
   });
