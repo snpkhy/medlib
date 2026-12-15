@@ -14,6 +14,8 @@ const TYPES = [
 
 export type MaterialType = (typeof TYPES)[number][1];
 const TYPE_BY_HASHTAG = new Map<string, MaterialType>(TYPES);
+/** Every type key, in the order the catalog lists them. */
+export const MATERIAL_TYPES: readonly MaterialType[] = TYPES.map(([, key]) => key);
 
 /** A subject as the parser needs it; aliases are lowercase and without '#'. */
 export interface SubjectRef {
