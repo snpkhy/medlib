@@ -11,6 +11,9 @@ async function reportError(err: BotError): Promise<void> {
   console.error("bot error", err.error);
   try {
     if (err.ctx.chat?.type === "private") {
+      // A failure before the handler answers the tap would leave the button spinning. Telegram
+      // rejects a second answer, which is harmless here.
+      if (err.ctx.callbackQuery) await err.ctx.answerCallbackQuery().catch(() => undefined);
       await err.ctx.reply(texts.genericError);
     }
   } catch (replyErr) {

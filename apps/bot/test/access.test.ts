@@ -201,6 +201,15 @@ describe("access control", () => {
     expect(await cached(USER)).toBeNull();
   });
 
+  it("stops the spinner when the membership check fails on a button tap", async () => {
+    const id = await addMaterial(5);
+    const calls = await send(tap(USER, `d:${id}`), {
+      getChatMember: fail(429, "Too Many Requests: retry after 5"),
+    });
+    expect(methods(calls)).toContain("answerCallbackQuery");
+    expect(calls.at(-1)?.payload).toMatchObject({ chat_id: USER, text: texts.genericError });
+  });
+
   it("stops the spinner and sends no material when a non-member taps one", async () => {
     const id = await addMaterial(5);
     const calls = await send(tap(USER, `d:${id}`), { getChatMember: ok(member("kicked")) });
