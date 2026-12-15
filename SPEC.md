@@ -69,10 +69,10 @@ medlib/
 │       │   │   ├── start.ts
 │       │   │   ├── browse.ts       # button navigation
 │       │   │   ├── search.ts
-│       │   │   ├── deliver.ts      # sending a material
+│       │   │   ├── delivery.ts     # sending a material
+│       │   │   ├── access.ts       # channel membership check
 │       │   │   └── admin.ts
 │       │   ├── middleware/
-│       │   │   ├── membership.ts   # channel membership check
 │       │   │   └── admin.ts
 │       │   ├── services/
 │       │   │   ├── materials.ts    # materials repository
@@ -291,7 +291,7 @@ Telegram's limit is 64 bytes. The codec in `lib/callback.ts` uses a compact form
 
 ## 9. Error handling and logging
 
-- `bot.catch` logs the error (`console.error`, visible in `wrangler tail`) and, if possible, replies to the user with a neutral "Щось пішло не так, спробуй ще раз" (Something went wrong, try again).
+- The error boundary (`bot.errorBoundary`; `bot.catch` is never called under `webhookCallback`) logs the error (`console.error`, visible in `wrangler tail`) and, if possible, replies to the user with a neutral "Щось пішло не так, спробуй ще раз" (Something went wrong, try again).
 - Telegram API errors on delivery (`message to copy not found` etc.) are handled explicitly (§7.4).
 - The worker always returns `200` to Telegram for valid webhook requests even if a handler failed (so Telegram doesn't retry forever); the error is only logged.
 
