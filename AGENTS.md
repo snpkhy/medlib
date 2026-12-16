@@ -10,7 +10,7 @@ exams, a 3D atlas and calculators. The users are Ukrainian medical students.
 
 | Path              | What                                                                         |
 | ----------------- | ---------------------------------------------------------------------------- |
-| `apps/bot`        | grammY bot on Cloudflare Workers with D1. Phases 1–3 of `SPEC.md` are built. |
+| `apps/bot`        | grammY bot on Cloudflare Workers with D1. Phases 1–4 of `SPEC.md` are built. |
 | `apps/miniapp`    | React + Vite static app. One build runs as a Telegram Mini App and a website |
 | `apps/api`        | Content API on Cloudflare Workers with D1: subjects, topics, questions       |
 | `apps/admin`      | React + Vite admin for editors, served by the API Worker at `/admin/`        |

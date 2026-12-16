@@ -2,6 +2,7 @@ import { Bot, type BotError } from "grammy";
 import type { Config } from "./env";
 import { registerAccess } from "./handlers/access";
 import { registerAdmin } from "./handlers/admin";
+import { registerCatalog } from "./handlers/catalog";
 import { registerChannel } from "./handlers/channel";
 import { registerDelivery } from "./handlers/delivery";
 import { registerStart } from "./handlers/start";
@@ -34,6 +35,7 @@ export function createBot(config: Config, db: D1Database): Bot {
   // Before the commands, so a forwarded post that starts with one is imported, not run.
   registerAdmin(privateChats, config, db);
   registerStart(privateChats, config);
+  registerCatalog(privateChats, db);
   registerDelivery(privateChats, config, db);
 
   return bot;
