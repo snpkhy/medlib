@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type Env, parseConfig } from "../src/env";
 
 const base = {
@@ -49,8 +49,12 @@ describe("parseConfig", () => {
     "https://example.com/+abc",
     "https://t.me.evil.com/+abc",
     "https://t.me/",
-  ])("rejects %s as a channel invite link", (url) => {
-    expect(() => parseConfig({ ...base, CHANNEL_INVITE_URL: url })).toThrow(/CHANNEL_INVITE_URL/);
+    "t.me/+abc",
+  ])("ignores %s as a channel invite link and logs it", (url) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(parseConfig({ ...base, CHANNEL_INVITE_URL: url }).channelInviteUrl).toBeNull();
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/CHANNEL_INVITE_URL/));
+    log.mockRestore();
   });
 
   it("throws on missing token", () => {

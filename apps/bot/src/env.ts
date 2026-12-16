@@ -8,7 +8,7 @@ export interface Env {
   MEMBERSHIP_TTL_SECONDS: string;
   /** Public HTTPS URL of the tests Mini App; empty = no button. */
   MINIAPP_URL?: string;
-  /** `https://t.me/…` invite link to the channel; empty = no join button. */
+  /** `https://t.me/…` invite link to the channel; empty or invalid = no join button. */
   CHANNEL_INVITE_URL?: string;
   DB: D1Database;
 }
@@ -53,11 +53,13 @@ function parseMiniAppUrl(raw: string | undefined): string | null {
   return value;
 }
 
+/** A bad link only hides the button: throwing here would fail every update. */
 function parseInviteUrl(raw: string | undefined): string | null {
   const value = (raw ?? "").trim();
   if (value === "") return null;
   if (!/^https:\/\/t\.me\/\S+$/.test(value)) {
-    throw new Error("Env variable CHANNEL_INVITE_URL must be an https://t.me/ link");
+    console.error("Env variable CHANNEL_INVITE_URL is not an https://t.me/ link; no join button");
+    return null;
   }
   return value;
 }

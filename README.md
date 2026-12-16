@@ -69,7 +69,8 @@ pnpm --filter @medlib/bot exec wrangler d1 create medlib-prod
 
 Put the printed `database_id`s and your `CHANNEL_ID` / `ADMIN_IDS` into `apps/bot/wrangler.toml` (`[env.dev]` and `[env.production]` sections).
 
-Optional variables in the same sections. Leave one empty to hide its button:
+Optional variables in the same sections. Leave one empty to hide its button. A
+`CHANNEL_INVITE_URL` that is not a `https://t.me/` link is logged and hides its button too:
 
 | Variable             | Value                                                                             |
 | -------------------- | --------------------------------------------------------------------------------- |
