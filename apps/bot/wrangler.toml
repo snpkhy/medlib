@@ -45,15 +45,15 @@ migrations_dir = "migrations"
 name = "medlib-bot"
 
 [env.production.vars]
-CHANNEL_ID = "-100XXXXXXXXXX" # TODO: production channel ID
-ADMIN_IDS = ""                # TODO: comma-separated admin user IDs
+CHANNEL_ID = "-1006074996859"
+ADMIN_IDS = "5169590780,7992459500"
 PROTECT_CONTENT = "true"
 MEMBERSHIP_TTL_SECONDS = "3600"
+CHANNEL_INVITE_URL = "https://t.me/+m3s2C0rbiEhiNzA6" # join link shown to non-members
 MINIAPP_URL = "" # https URL of the tests Mini App (apps/miniapp); empty hides the button
-CHANNEL_INVITE_URL = "" # https://t.me/+… invite link shown to non-members; empty hides the button
 
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "medlib-prod"
-database_id = "TODO-run-wrangler-d1-create-medlib-prod"
+database_id = "f2c1091e-2bcd-4403-9d64-c2e44f2a01e2"
 migrations_dir = "migrations"
