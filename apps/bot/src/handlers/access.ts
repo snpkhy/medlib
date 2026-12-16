@@ -1,5 +1,6 @@
 import type { ChatTypeContext, Composer, Context } from "grammy";
 import type { Config } from "../env";
+import { joinChannelKeyboard } from "../lib/keyboards";
 import { isUnknownUser } from "../lib/telegram-errors";
 import { checkMembership } from "../services/membership";
 import { texts } from "../texts";
@@ -26,6 +27,11 @@ export function registerAccess(
     }
 
     if (ctx.callbackQuery) await ctx.answerCallbackQuery();
-    await ctx.reply(texts.notMember);
+    const url = config.channelInviteUrl;
+    if (url) {
+      await ctx.reply(texts.notMemberWithLink, { reply_markup: joinChannelKeyboard(url) });
+    } else {
+      await ctx.reply(texts.notMember);
+    }
   });
 }

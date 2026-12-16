@@ -30,6 +30,13 @@ export const texts = {
     "",
     "Попроси в адміністратора каналу посилання-запрошення, приєднайся й натисни /start ще раз.",
   ].join("\n"),
+  /** Used instead of `notMember` when an invite link is configured. */
+  notMemberWithLink: [
+    "🔒 Бот доступний лише учасникам каналу.",
+    "",
+    "Приєднайся за кнопкою нижче й натисни /start ще раз.",
+  ].join("\n"),
+  joinChannel: "Приєднатися до каналу",
   catalog: {
     chooseCourse: "📚 Каталог\n\nОбери курс:",
     course: (n: number) => `${n} курс`,

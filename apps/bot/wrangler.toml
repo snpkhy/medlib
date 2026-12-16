@@ -14,6 +14,7 @@ ADMIN_IDS = ""
 PROTECT_CONTENT = "false"
 MEMBERSHIP_TTL_SECONDS = "3600"
 MINIAPP_URL = "" # https URL of the tests Mini App (apps/miniapp); empty hides the button
+CHANNEL_INVITE_URL = "" # https://t.me/+… invite link shown to non-members; empty hides the button
 
 [[d1_databases]]
 binding = "DB"
@@ -31,6 +32,7 @@ ADMIN_IDS = ""                # TODO: comma-separated admin user IDs
 PROTECT_CONTENT = "false"
 MEMBERSHIP_TTL_SECONDS = "3600"
 MINIAPP_URL = "" # https URL of the tests Mini App (apps/miniapp); empty hides the button
+CHANNEL_INVITE_URL = "" # https://t.me/+… invite link shown to non-members; empty hides the button
 
 [[env.dev.d1_databases]]
 binding = "DB"
@@ -48,6 +50,7 @@ ADMIN_IDS = ""                # TODO: comma-separated admin user IDs
 PROTECT_CONTENT = "true"
 MEMBERSHIP_TTL_SECONDS = "3600"
 MINIAPP_URL = "" # https URL of the tests Mini App (apps/miniapp); empty hides the button
+CHANNEL_INVITE_URL = "" # https://t.me/+… invite link shown to non-members; empty hides the button
 
 [[env.production.d1_databases]]
 binding = "DB"

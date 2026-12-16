@@ -19,6 +19,11 @@ export function mainMenuKeyboard(miniAppUrl: string | null = null): InlineKeyboa
   return keyboard.text(texts.menu.help, "m:help");
 }
 
+/** Shown to non-members when an invite link is configured. */
+export function joinChannelKeyboard(inviteUrl: string): InlineKeyboard {
+  return new InlineKeyboard().url(texts.joinChannel, inviteUrl);
+}
+
 export function noSubjectKeyboard(messageId: number): InlineKeyboard {
   return new InlineKeyboard().text(texts.assignSubject, `a:tag:${messageId}`);
 }
