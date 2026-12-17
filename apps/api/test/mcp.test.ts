@@ -66,7 +66,9 @@ describe("/mcp", () => {
     const list = (await (await mcp(ownerToken, "tools/list")).json()) as {
       result: { tools: { name: string }[] };
     };
-    expect(list.result.tools.map((t) => t.name)).toContain("save_question");
+    expect(list.result.tools.map((t) => t.name)).toEqual(
+      expect.arrayContaining(["save_question", "set_subject_courses", "set_course_subjects"]),
+    );
   });
 
   it("acts as the signed-in editor and logs the change like the admin", async () => {
@@ -122,5 +124,19 @@ describe("/mcp", () => {
       isError: true,
     });
     expect(await env.DB.prepare("SELECT 1 FROM subjects WHERE id = 'nope'").first()).toBeNull();
+
+    await tool(ownerToken, "save_subject", { id: "mcp-c", name: { uk: "Курсовий" } });
+    const refused = { text: "API error 403: your role cannot change content", isError: true };
+    expect(await tool(viewer, "set_subject_courses", { id: "mcp-c", courses: [1] })).toEqual(
+      refused,
+    );
+    expect(await tool(viewer, "set_course_subjects", { course: 1, add: ["mcp-c"] })).toEqual(
+      refused,
+    );
+    const stored = await call(key, "/v1/catalog");
+    const { subjects } = (await stored.json()) as {
+      subjects: { id: string; courses?: number[] }[];
+    };
+    expect(subjects.find((s) => s.id === "mcp-c")?.courses ?? []).toEqual([]);
   });
 });
