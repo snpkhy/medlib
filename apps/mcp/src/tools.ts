@@ -1,6 +1,7 @@
-/** The tools Claude sees: read the catalog and topics, and save subjects, topics, questions, exams. */
+/** The tools Claude sees: read the catalog and topics, save content, set courses. */
 
 import {
+  type Course,
   isId,
   isQuestionNumber,
   type LocalText,
@@ -24,6 +25,7 @@ Rules:
 - Ukrainian (uk) is required; English (en) only when the source has it or the user asks for a translation.
 - Read before you write: call list_catalog and get_topic first, so you use existing ids and the next free question number.
 - The save tools refuse to overwrite something that exists unless replace is true. Set it only when the user asked to change that item.
+- To change which courses (years of study) a subject is on, use set_subject_courses (one subject) or set_course_subjects (one course), not save_subject.
 - With replace: true, an English text, topic number or place you leave out keeps its stored value. Pass null to remove an English text or a topic number.
 - After a batch of changes, tell the user what you created or replaced.`;
 
@@ -84,6 +86,11 @@ function keep<T>(given: T | null | undefined, stored: T | null | undefined): T |
 
 type GivenText = { uk: string; en?: string | null | undefined };
 
+/** "on courses 1, 3" or "on no course". */
+function onCourses(courses: readonly Course[]): string {
+  return courses.length === 0 ? "on no course" : `on courses ${courses.join(", ")}`;
+}
+
 /** A text to save: on replace, an English version the call left out keeps the stored one. */
 function mergeText(given: GivenText, stored: LocalText | undefined): LocalText {
   const en = keep(given.en, stored?.en);
@@ -107,6 +114,7 @@ const position = z
   .min(0)
   .optional()
   .describe("Place in the list, from 0. Omit to keep the current place or to add at the end");
+const course = z.number().int().min(1).max(6);
 const replace = z
   .boolean()
   .optional()
@@ -205,7 +213,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
         name: localText,
         position,
         courses: z
-          .array(z.number().int().min(1).max(6))
+          .array(course)
           .optional()
           .describe(
             "Courses (years of study, 1–6) the subject is taught on, each once; [] takes it off every course. Omit to keep the stored ones. Set only when the user says which courses",
@@ -231,6 +239,77 @@ export function registerTools(server: McpServer, api: ApiClient): void {
         await api.put(["subjects", args.id], input);
         if (courses) await api.put(["subjects", args.id, "courses"], { courses });
         return `${stored ? "replaced" : "created"} ${what}`;
+      }),
+  );
+
+  server.registerTool(
+    "set_subject_courses",
+    {
+      title: "Set the courses of a subject",
+      description:
+        "Sets all the courses (years of study, 1–6) one existing subject is taught on; [] takes it off every course. Only when the user says which courses.",
+      inputSchema: z.strictObject({
+        id: id("Subject"),
+        courses: z.array(course).describe("All the courses of the subject, each once"),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    (args) =>
+      run(async () => {
+        checkId(args.id, "id");
+        const courses = check(parseCourses(args));
+        const subject = (await api.catalog()).subjects.find((s) => s.id === args.id);
+        if (!subject) throw new ApiError(404, `subject ${args.id} not found`);
+        if (String(subject.courses ?? []) === String(courses)) {
+          return `no change: ${args.id} is ${onCourses(courses)}`;
+        }
+        await api.put(["subjects", args.id, "courses"], { courses });
+        return `${args.id} is ${onCourses(courses)}`;
+      }),
+  );
+
+  server.registerTool(
+    "set_course_subjects",
+    {
+      title: "Add or remove the subjects of a course",
+      description:
+        "Adds subjects to one course (year of study, 1–6) or removes them from it; their other courses stay. Pass add, remove or both. Only when the user asked for it.",
+      inputSchema: z.strictObject({
+        course: course.describe("Course, 1–6"),
+        add: z.array(z.string()).optional().describe("Ids of subjects to put on the course"),
+        remove: z.array(z.string()).optional().describe("Ids of subjects to take off the course"),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    ({ course, add = [], remove = [] }) =>
+      run(async () => {
+        const ids = [...add, ...remove];
+        if (ids.length === 0) throw new InvalidInput("pass at least one subject in add or remove");
+        for (const subject of ids) checkId(subject, "subject");
+        if (new Set(ids).size !== ids.length) {
+          throw new InvalidInput("name each subject once, in add or in remove");
+        }
+        const { subjects } = await api.catalog();
+        const unknown = ids.filter((i) => !subjects.some((s) => s.id === i));
+        if (unknown.length > 0) throw new InvalidInput(`unknown subjects: ${unknown.join(", ")}`);
+
+        const coursesOf = (i: string) => subjects.find((s) => s.id === i)?.courses ?? [];
+        const added = add.filter((i) => !coursesOf(i).includes(course as Course));
+        const removed = remove.filter((i) => coursesOf(i).includes(course as Course));
+        for (const i of added) {
+          const courses = check(parseCourses({ courses: [...coursesOf(i), course] }));
+          await api.put(["subjects", i, "courses"], { courses });
+        }
+        for (const i of removed) {
+          const courses = coursesOf(i).filter((c) => c !== course);
+          await api.put(["subjects", i, "courses"], { courses });
+        }
+
+        const changes = [
+          ...(added.length > 0 ? [`added ${added.join(", ")}`] : []),
+          ...(removed.length > 0 ? [`removed ${removed.join(", ")}`] : []),
+        ];
+        return `course ${course}: ${changes.join("; ") || "no change"}`;
       }),
   );
 

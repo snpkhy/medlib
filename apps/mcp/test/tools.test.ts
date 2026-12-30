@@ -121,6 +121,8 @@ describe("MCP tools", () => {
       "save_question",
       "save_subject",
       "save_topic",
+      "set_course_subjects",
+      "set_subject_courses",
       "whoami",
     ]);
   });
@@ -351,6 +353,135 @@ describe("MCP tools", () => {
     });
     expect(result.isError).toBe(true);
     expect(sent.some((s) => s.method === "PUT")).toBe(false);
+  });
+
+  describe("course edits", () => {
+    const two: Catalog = {
+      subjects: [
+        ...catalog.subjects,
+        { id: "biology", name: { uk: "Біологія" }, topics: [] },
+        { id: "latin", name: { uk: "Латина" }, courses: [3], topics: [] },
+      ],
+      exams: [],
+    };
+    const connectTwo = () => {
+      const fallback = fakeApi(sent);
+      return connect(async (url, init) => {
+        const response = await fallback(url, init);
+        return url === `${API}/v1/catalog` ? new Response(JSON.stringify(two)) : response;
+      });
+    };
+    const puts = () => sent.filter((s) => s.method === "PUT").map((s) => [s.url, s.body]);
+    const coursesOf = (subject: string) => `${API}/v1/admin/subjects/${subject}/courses`;
+
+    it("sets the courses of a subject, in order", async () => {
+      const client = await connectTwo();
+      const result = await callTool(client, "set_subject_courses", {
+        id: "biology",
+        courses: [3, 1],
+      });
+      expect(result).toEqual({ text: "biology is on courses 1, 3", isError: false });
+      expect(puts()).toEqual([[coursesOf("biology"), { courses: [1, 3] }]]);
+    });
+
+    it("takes a subject off every course with an empty list", async () => {
+      const client = await connectTwo();
+      const result = await callTool(client, "set_subject_courses", { id: "anatomy", courses: [] });
+      expect(result).toEqual({ text: "anatomy is on no course", isError: false });
+      expect(puts()).toEqual([[coursesOf("anatomy"), { courses: [] }]]);
+    });
+
+    it("writes nothing when the subject already has these courses", async () => {
+      const client = await connectTwo();
+      const result = await callTool(client, "set_subject_courses", {
+        id: "anatomy",
+        courses: [2, 1],
+      });
+      expect(result).toEqual({
+        text: "no change: anatomy is on courses 1, 2",
+        isError: false,
+      });
+      expect(puts()).toEqual([]);
+    });
+
+    it("names an unknown subject", async () => {
+      const client = await connectTwo();
+      const result = await callTool(client, "set_subject_courses", { id: "nope", courses: [1] });
+      expect(result).toEqual({ text: "API error 404: subject nope not found", isError: true });
+      expect(puts()).toEqual([]);
+    });
+
+    it("adds subjects to a course and keeps their other courses", async () => {
+      const client = await connectTwo();
+      const result = await callTool(client, "set_course_subjects", {
+        course: 2,
+        add: ["latin", "biology", "anatomy"],
+      });
+      expect(result).toEqual({ text: "course 2: added latin, biology", isError: false });
+      expect(puts()).toEqual([
+        [coursesOf("latin"), { courses: [2, 3] }],
+        [coursesOf("biology"), { courses: [2] }],
+      ]);
+    });
+
+    it("removes subjects from a course and adds others in one call", async () => {
+      const client = await connectTwo();
+      const result = await callTool(client, "set_course_subjects", {
+        course: 1,
+        add: ["latin"],
+        remove: ["anatomy", "biology"],
+      });
+      expect(result).toEqual({
+        text: "course 1: added latin; removed anatomy",
+        isError: false,
+      });
+      expect(puts()).toEqual([
+        [coursesOf("latin"), { courses: [1, 3] }],
+        [coursesOf("anatomy"), { courses: [2] }],
+      ]);
+    });
+
+    it("writes nothing when the course already has these subjects", async () => {
+      const client = await connectTwo();
+      const result = await callTool(client, "set_course_subjects", {
+        course: 3,
+        add: ["latin"],
+        remove: ["biology"],
+      });
+      expect(result).toEqual({ text: "course 3: no change", isError: false });
+      expect(puts()).toEqual([]);
+    });
+
+    it("writes nothing when any subject is unknown", async () => {
+      const client = await connectTwo();
+      const result = await callTool(client, "set_course_subjects", {
+        course: 2,
+        add: ["biology", "nope"],
+        remove: ["gone"],
+      });
+      expect(result).toEqual({ text: "unknown subjects: nope, gone", isError: true });
+      expect(puts()).toEqual([]);
+    });
+
+    it.each([
+      ["set_subject_courses", { id: "biology", courses: [0] }],
+      ["set_subject_courses", { id: "biology", courses: [7] }],
+      ["set_subject_courses", { id: "biology", courses: [1, 1] }],
+      ["set_subject_courses", { id: "Bad Id", courses: [1] }],
+      ["set_course_subjects", { course: 0, add: ["biology"] }],
+      ["set_course_subjects", { course: 7, add: ["biology"] }],
+      ["set_course_subjects", { course: 1 }],
+      ["set_course_subjects", { course: 1, add: [], remove: [] }],
+      ["set_course_subjects", { course: 1, add: ["biology", "biology"] }],
+      ["set_course_subjects", { course: 1, add: ["biology"], remove: ["biology"] }],
+      ["set_course_subjects", { course: 1, add: ["Bad Id"] }],
+    ])("rejects %s %j before calling the API", async (name, args) => {
+      const client = await connectTwo();
+      const result = await callTool(client, name, args);
+      expect(result.isError).toBe(true);
+      expect(result.text).not.toMatch(/not found/i);
+      expect(sent).toEqual([]);
+    });
   });
 
   it("refuses an argument it does not know, so a typo is not lost", async () => {
